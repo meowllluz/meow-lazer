@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Widgets
 import "../Theme/Palette.js" as P
 import "../Theme/Tokens.js" as T
 import "../Theme/OsEasing.js" as E
@@ -166,8 +167,15 @@ PanelWindow {
                     color: row.hovered || row.current ? P.a(row.current ? P.primary : P.onSurface, 0.12) : "transparent"
                     Behavior on color { ColorAnimation { duration: 80; easing.type: Easing.OutQuint } }
                 }
+                IconImage {
+                    id: appIcon
+                    x: 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    implicitSize: 22
+                    source: row.modelData.icon ? Quickshell.iconPath(row.modelData.icon) : ""
+                }
                 Text {
-                    anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
+                    anchors { left: appIcon.right; leftMargin: 12; verticalCenter: parent.verticalCenter }
                     text: row.modelData.name
                     color: row.current ? P.osuYellow : (row.hovered ? P.onSurface : P.onSurfaceVariant)
                     font.family: win.st ? win.st.font : T.defaultFont

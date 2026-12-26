@@ -10,9 +10,9 @@
 
 | часть | файл | заметки |
 |---|---|---|
-| верхний бар | `Bar/Bar.qml` | высота 40 px (`Toolbar.HEIGHT`), слева лого + воркспейсы, справа статус, часы, настройки |
-| лаунчер | `Launcher/Launcher.qml` | поле поиска (OsuTextBox 40 px, радиус 5) + список приложений, `↑ ↓ enter esc` |
-| настройки | `Settings/SettingsWindow.qml` | сайдбар с розовой полоской; «Общее» — шрифт интерфейса, «Цвета» — тумблеры шаблонов matugen |
+| верхний бар | `Bar/Bar.qml` | тулбар osu!lazer 1:1: 40 px, слева настройки (56) + домик (56, открывает лаунчер) + 4 кнопки режимов как кликабельные воркспейсы (по 40, активная `#00FFAA`, полоска 18×3, 500 мс OutElasticQuarter), справа заглушки (новости…дашборд, музыка с полосой громкости, `Guest` + аватар 32, аналоговые+цифровые часы с «в игре», колокольчик с бейджем). Остальное — визуальные заглушки. |
+| лаунчер | `Launcher/Launcher.qml` | поле поиска (OsuTextBox 40 px, радиус 5) + список приложений с иконками темы, `↑ ↓ enter esc` |
+| тултипы | `Bar/TooltipHost.qml` | тултипы кнопок тулбара: заголовок 22 bold + подпись 16 под кнопкой (смещение 5 px) |
 | OSD | `Osd/Osd.qml` | пилюля снизу по центру для громкости/выключения звука |
 | уведомления | `Notifications/NotificationHost.qml` | карточки справа сверху (NotificationServer) |
 | тема | `State/State.qml`, `theme/templates/` | конвейер matugen: обои → `Theme/Palette.js` + темы приложений |
@@ -72,6 +72,8 @@ qs -c dots ipc call dots osd 0.65
 - `OsuButton`: hover 0.2→0.1 (40→800 мс), нажатие scale 0.9 за 4000 мс OutQuint, отпуск 1 за 1000 мс OutElastic
 - `OsuLogo`: пульс на бит −2 % за 60 мс, возврат за `beatLength·2` OutQuint; hover 1.1 OutElastic 500 мс
 - easing: `Theme/OsEasing.js` (формулы из `osu.Framework/Graphics/Transforms/DefaultEasingFunction.cs`)
+- цвета бара: `Theme/OsColors.js` (`#191919` Gray(0.1), селектор `#1e1e1e` + треугольники, hover `Gray(80).Opacity(180)` additive ≈ белый 0.245, flash ≈ белый 0.435)
+- иконочный шрифт osu! проприетарный (osu-resources, CC BY-NC, bitmap); иконки тулбара — ближайшие глифы Symbols Nerd Font (MDI outline), 4 иконки режимов перерисованы в `Components/RulesetIcon.qml`
 - роли палитры: `osu.Game/Graphics/OsuColour.cs` (брендовые цвета osu! всегда фиксированы: `osuPink #ff66ab`, `osuYellow #ffcc22`, …)
 
 ## Лицензия

@@ -5,7 +5,6 @@ import "Bar"
 import "Launcher"
 import "Osd"
 import "Notifications"
-import "Settings"
 
 ShellRoot {
     id: root
@@ -22,7 +21,7 @@ ShellRoot {
     }
 
     Launcher { st: st }
-    SettingsWindow { st: st }
+    TooltipHost { st: st }
     Osd { st: st }
     NotificationHost { st: st }
 }

@@ -13,6 +13,7 @@ QtObject {
     property real progress: 0
     readonly property real value: from + (to - from) * (curve ? curve(Math.max(0, Math.min(1, progress))) : progress)
     readonly property bool running: anim.running
+    signal finished()
 
     function run(target, ms, easing) {
         if (ms !== undefined && ms !== null) duration = ms
@@ -33,5 +34,6 @@ QtObject {
         to: 1
         duration: root.duration
         easing.type: Easing.Linear
+        onFinished: root.finished()
     }
 }

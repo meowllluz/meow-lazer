@@ -9,8 +9,9 @@ QtObject {
 
     // ---- transient UI -------------------------------------------------------
     property bool launcherOpen: false
-    property bool settingsOpen: false
-    property int settingsSection: 0
+    property var tooltip: null
+    function showTooltip(main, sub, x, right) { tooltip = { main: main, sub: sub, x: x, right: right } }
+    function hideTooltip() { tooltip = null }
     property bool osdVisible: false
     property string osdGlyph: "\uf028"
     property real osdValue: 0
@@ -133,11 +134,10 @@ QtObject {
         target: "dots"
         function toggleLauncher() { st.launcherOpen = !st.launcherOpen }
         function closeLauncher() { st.launcherOpen = false }
-        function toggleSettings() { st.settingsOpen = !st.settingsOpen }
-        function closeSettings() { st.settingsOpen = false }
-        function setSection(i: int) { st.settingsSection = i }
         function applyTheme() { st.applyTheme() }
         function setFont(f: string) { st.setFont(f) }
+        function tooltip(main: string, sub: string, x: real, right: bool) { st.showTooltip(main, sub, x, right) }
+        function tooltipMain(main: string, sub: string) { st.showTooltip(main, sub, 300, false) }
         function osd(value: real) {
             st.osdValue = value !== undefined ? value : 0.6
             st.osdVisible = true

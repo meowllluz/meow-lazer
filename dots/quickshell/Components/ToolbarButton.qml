@@ -1,64 +1,90 @@
 import QtQuick
-import "../Theme/Palette.js" as P
+import "../Theme/OsColors.js" as Os
 import "../Theme/Tokens.js" as T
 import "../Theme/OsEasing.js" as E
 
-// osu!lazer ToolbarButton: 40x40 square, CornerRadius 6, hover bg fades in 300 OutQuint /
-// out 200 Out, click flash 50 -> 800 OutQuint (ToolbarButton.cs).
+// osu!lazer ToolbarButton — osu.Game/Overlays/Toolbar/ToolbarButton.cs
+//   ButtonContent = 40 wide x toolbar height, Padding 3 (ruleset buttons: bottom 5)
+//   BackgroundContent: CornerRadius 6, CornerExponent 3
+//     HoverBackground = Gray(80).Opacity(180) additive, FadeIn 300 OutQuint / FadeOut 200 Out
+//     flashBackground = White.Opacity(100) additive, FadeIn 50 then FadeOutFromOne 800 OutQuint
+//   IconContainer = 20x20
+//   tooltip: FadeIn 200 OutQuint on hover, FadeOut 100 on hover lost / on click
 Item {
     id: root
     property var st
     property string glyph: ""
-    property string label: ""
     property bool active: false
-    property bool dimmed: false
+    property color idleColor: Os.idleIcon
+    property color activeColor: Os.activeRuleset
+    // RulesetButton sets ButtonContent.Padding.Bottom = 5 (other buttons: 3)
+    property int padBottom: 3
+    property string tooltipMain: ""
+    property string tooltipSub: ""
+    property bool tooltipRight: false
+    // ToolbarButton: 300/200 OutQuint/Out; ToolbarClock: 200/200
+    property int hoverInMs: 300
+    property int hoverOutMs: 200
     signal clicked()
 
-    implicitWidth: T.barHeight
     implicitHeight: T.barHeight
 
     OsuAnim { id: hover; curve: E.outQuint; to: 0; from: 0 }
     OsuAnim { id: flash; curve: E.outQuint; to: 0; from: 0 }
 
-    Rectangle {
-        anchors.fill: parent
-        anchors.margins: 1
-        radius: T.radiusToolbar
-        color: P.a(P.onSurface, 0.14 * hover.value + 0.35 * flash.value)
+    Timer {
+        id: flashOut
+        interval: 50
+        onTriggered: flash.run(0, 800, E.outQuint)
     }
 
-    // active underline (like the osu! rule under the selected toolbar tab)
+    // BackgroundContent (margin 3, radius 6, squircle exp 3 in lazer)
     Rectangle {
-        visible: root.active
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        width: 18
-        height: 3
-        radius: 1.5
-        color: P.primary
-        opacity: root.active ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: T.durHoverOut } }
+        x: 3
+        y: 3
+        width: root.width - 6
+        height: root.height - 6 - (root.padBottom - 3)
+        radius: 6
+        color: "#ffffff"
+        opacity: Math.min(1, hover.value * Os.hoverWhite + flash.value * Os.flashWhite)
     }
 
     Text {
+        visible: root.glyph !== ""
         anchors.centerIn: parent
-        text: root.label !== "" ? root.label : root.glyph
-        font.family: root.label !== "" ? (root.st ? root.st.font : T.defaultFont) : T.iconFamily
-        font.pixelSize: root.label !== "" ? 15 : T.iconSize
-        font.bold: root.label !== ""
-        color: P.onSurface
-        opacity: root.dimmed ? 0.5 : 1
+        text: root.glyph
+        color: root.active ? root.activeColor : root.idleColor
+        font.family: T.iconFamily
+        font.pixelSize: T.iconSize
+    }
+
+    // extra content (ruleset icon, music bar, user text/avatar, badge)
+    default property alias content: layer.data
+    Item {
+        id: layer
+        anchors.fill: parent
     }
 
     MouseArea {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onEntered: hover.run(1, T.durHoverIn, E.outQuint)
-        onExited: hover.run(0, T.durHoverOut, E.out)
+        onEntered: {
+            hover.run(1, root.hoverInMs, E.outQuint)
+            if (root.st && root.tooltipMain !== "") {
+                var p = root.mapToItem(null, 0, 0)
+                root.st.showTooltip(root.tooltipMain, root.tooltipSub,
+                    root.tooltipRight ? p.x + root.width - 5 : p.x + 5, root.tooltipRight)
+            }
+        }
+        onExited: {
+            hover.run(0, root.hoverOutMs, E.outQuad)
+            if (root.st) root.st.hideTooltip()
+        }
         onClicked: {
-            flash.jump(1)
-            flash.run(0, T.durFlash, E.outQuint)
+            if (root.st) root.st.hideTooltip()
+            flash.jump(1)          // FadeIn(50)
+            flashOut.restart()
             root.clicked()
         }
     }
