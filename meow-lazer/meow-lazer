@@ -1,0 +1,7 @@
+#!/bin/sh
+# meow-lazer — run the Meow Linux shell from its installed location (or $MEOW_LAZER_DIR).
+# Everything after the command goes straight to qs:
+#   meow-lazer                                   start the shell
+#   meow-lazer ipc call meow-lazer toggleLauncher
+DIR="${MEOW_LAZER_DIR:-/usr/share/meow-lazer/quickshell}"
+exec qs -p "$DIR" "$@"

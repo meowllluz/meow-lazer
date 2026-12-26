@@ -87,10 +87,14 @@ PanelWindow {
         wallIndex = i
         wallGrid.positionViewAtIndex(i, GridView.Contain)
     }
+    property bool appliedFlash: false
+    Timer { id: flashTimer; interval: 1400; onTriggered: win.appliedFlash = false }
     function applyWall() {
         if (curWall === "") return
         st.applyWallpaper(curWall, st.wallpaperAll, screenName)
-        st.launcherOpen = false
+        // keep the launcher open: you can flip through wallpapers and apply several in a row
+        appliedFlash = true
+        flashTimer.restart()
     }
     function moveSel(d) {
         var n = apps.length
@@ -559,8 +563,11 @@ PanelWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width - 300
                         elide: Text.ElideMiddle
-                        text: (win.wallIndex + 1) + " / " + wallPane.ws.length + "  ·  " + (win.curWall !== "" ? win.curWall.split("/").pop() : "")
-                        color: MeowColors.text
+                        text: win.appliedFlash
+                            ? "applied  ·  " + (win.curWall !== "" ? win.curWall.split("/").pop() : "")
+                            : (win.wallIndex + 1) + " / " + wallPane.ws.length + "  ·  " + (win.curWall !== "" ? win.curWall.split("/").pop() : "")
+                        color: win.appliedFlash ? MeowColors.accent : MeowColors.text
+                        Behavior on color { ColorAnimation { duration: 150 } }
                         font.family: M.fontMono
                         font.pixelSize: 11
                     }
