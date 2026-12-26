@@ -76,9 +76,12 @@ qs -c dots ipc call dots osd 0.65
 - `OsuButton`: hover 0.2→0.1 (40→800 мс), нажатие scale 0.9 за 4000 мс OutQuint, отпуск 1 за 1000 мс OutElastic
 - `OsuLogo`: пульс на бит −2 % за 60 мс, возврат за `beatLength·2` OutQuint; hover 1.1 OutElastic 500 мс
 - easing: `Theme/OsEasing.js` (формулы из `osu.Framework/Graphics/Transforms/DefaultEasingFunction.cs`)
+- при открытом блокирующем оверлее экран под ним темнеет: `ScreenContainer.FadeColour(OsuColour.Gray(0.5f), 500, OutQuint)` (`osu.Game/OsuGame.cs`) — в QML чёрный rect 50% alpha с тем же таймингом
 - кнопки-оверлеи тулбара становятся Carmine (`#ff0542` opacity 180, additive), пока их оверлей открыт — 200 мс OutQuint (ToolbarOverlayToggleButton.cs); в QML это `#cd1d48`
 - бар разложен в 40 px пространстве osu! и масштабируется `T.uiScale = 1.475` (тулбар 40 px — это 59 px на 2560×1440)
 - воркспейсы: в Hyprland 0.56+ диспетчеры — это Lua (`hl.dsp.focus({ workspace = N })`), старый `workspace N` не работает; колесо мыши над вкладками гоняет `e+1`/`e-1`
+- часы фиксированной ширины (в игре `With(fixedWidth: true)`): в QML ширина по `88:88:88`, текст по центру — тиканье не двигает бар
+- громкость в баре: `Pipewire.defaultAudioSink.audio.volume` работает только при `PwObjectTracker { objects: [Pipewire.defaultAudioSink] }`
 - цвета бара: `Theme/OsColors.js` (`#191919` Gray(0.1), селектор `#1e1e1e` + треугольники, hover `Gray(80).Opacity(180)` additive ≈ белый 0.245, flash ≈ белый 0.435)
 - иконочный шрифт osu! проприетарный (osu-resources, CC BY-NC, bitmap); иконки тулбара — ближайшие глифы Symbols Nerd Font (MDI outline), 4 иконки режимов перерисованы в `Components/RulesetIcon.qml`
 - роли палитры: `osu.Game/Graphics/OsuColour.cs` (брендовые цвета osu! всегда фиксированы: `osuPink #ff66ab`, `osuYellow #ffcc22`, …)

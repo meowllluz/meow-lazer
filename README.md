@@ -76,9 +76,12 @@ terminal palette is derived from the M3 roles in `Palette.js` (`term[]`).
 - `OsuButton`: hover 0.2→0.1 alpha (40→800 ms), press scale 0.9 over 4000 ms OutQuint, release 1 over 1000 ms OutElastic
 - `OsuLogo`: beat pulse −2 % over 60 ms then back over `beatLength·2` OutQuint; hover 1.1 OutElastic 500 ms
 - easing: `Theme/OsEasing.js` (formulas from `osu.Framework/Graphics/Transforms/DefaultEasingFunction.cs`)
+- opening a blocking overlay dims the screen behind it: `ScreenContainer.FadeColour(OsuColour.Gray(0.5f), 500, OutQuint)` (`osu.Game/OsuGame.cs`) — a 50% black rect with the same timing in QML
 - toolbar overlay buttons turn Carmine (`#ff0542` opacity 180, additive) while their overlay is open — 200 ms OutQuint (ToolbarOverlayToggleButton.cs); in QML it's approximated as `#cd1d48`
 - the bar is laid out in osu!'s 40 px space and scaled by `T.uiScale = 1.475` (the 40 px toolbar renders 59 px on a 2560×1440 screen)
 - workspaces: Hyprland 0.56+ uses Lua dispatchers — `hl.dsp.focus({ workspace = N })` (old `workspace N` fails); mouse wheel over the tabs cycles `e+1`/`e-1`
+- the clock has a fixed width (lazer: `With(fixedWidth: true)`): width pinned to `88:88:88`, text centred — ticking digits never move the bar
+- volume bar: `Pipewire.defaultAudioSink.audio.volume` only updates with `PwObjectTracker { objects: [Pipewire.defaultAudioSink] }`
 - bar colours: `Theme/OsColors.js` (`#191919` Gray(0.1), selector `#1e1e1e` + triangles, hover `Gray(80).Opacity(180)` additive ≈ white 0.245, flash ≈ white 0.435)
 - the osu! icon font is proprietary (osu-resources, CC BY-NC, bitmap); toolbar icons use the closest Symbols Nerd Font (MDI outline) glyphs, the 4 ruleset icons are redrawn in `Components/RulesetIcon.qml`
 - palette roles: `osu.Game/Graphics/OsuColour.cs` (osu! brand colours stay fixed: `osuPink #ff66ab`, `osuYellow #ffcc22`, …)
