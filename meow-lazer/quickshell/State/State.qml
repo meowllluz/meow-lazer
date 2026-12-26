@@ -417,11 +417,18 @@ QtObject {
             else if (b === "backlight") brightReadBL.running = true
         }
     }
-    Component.onCompleted: {
+    // things that must follow the loaded settings (not the adapter defaults): the palette source
+    // and the visualizer process. Called again from settingsFile.onLoaded, because the adapter
+    // is only filled when the file has been read — on a fresh login the first Component.onCompleted
+    // still sees the defaults, which is why the matugen theme and the widget toggles looked lost.
+    function applySettings() {
         MeowColors.useMatugen = settingsAdapter.themeEnabled
+        restartVis()
+    }
+    Component.onCompleted: {
+        applySettings()
         refreshWallpapers(); brightDetect.running = true; ffProbe.running = true; obsProbe.running = true
         compDetect.running = true; hyprState.running = true
-        restartVis()
     }
     property Process wallProc: Process {
         command: ["sh", "-c", "find \"$WALL_DIR\" /usr/share/backgrounds -maxdepth 4 -type f \\( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \\) 2>/dev/null | sort"]
@@ -943,12 +950,14 @@ QtObject {
             property bool mango: false
         }
         onLoaded: {
+            st.applySettings()
             st.probeWallpaper()
         }
         onLoadFailed: function (error) {
             // first start: create the config with defaults, then probe
             Qt.callLater(function () {
                 settingsFile.writeAdapter()
+                st.applySettings()
                 st.probeWallpaper()
             })
         }

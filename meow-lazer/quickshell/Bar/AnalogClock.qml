@@ -20,34 +20,39 @@ Item {
     OsuAnim { id: secondAnim; curve: E.outElastic; to: 0; from: 0 }
 
     Timer {
-        interval: 200
+        interval: 100
         running: true
         repeat: true
         triggeredOnStart: true
         onTriggered: root.update()
     }
 
-    function rotateTo(anim, rot) {
-        if (anim.value >= 720) anim.jump(((anim.value % 360) + 360) % 360)
-        var cur = ((anim.value % 360) + 360) % 360
-        if (Math.abs(cur - rot) > 180) {
-            // completing a rotation: animate forward, then the value lands at rot + 360*n
-            var target = rot
-            while (target < cur) target += 360
-            anim.run(target, 320, E.outElastic)
-        } else {
-            anim.run(rot, 320, E.outElastic)
-        }
-    }
+    // The hands carry continuous, monotonic angles (degrees since midnight, growing all day):
+    // second = 6°/s, minute = 0.1°/s, hour = 1/120°/s; rotation is taken mod 360 by Qt.
+    // The old code wrapped the value on each 360 and then animated from the wrapped value,
+    // which is why the second hand sometimes spun a full extra turn. Only a real date change
+    // (midnight) jumps without animating.
+    property int lastSec: -1
 
     function update() {
         var now = new Date()
-        var secondFractional = now.getSeconds() / 60
-        var minuteFractional = (now.getMinutes() + secondFractional) / 60
-        var hourFractional = ((minuteFractional + now.getHours()) % 12) / 12
-        rotateTo(hourAnim, hourFractional * 360 - 90)
-        rotateTo(minuteAnim, minuteFractional * 360 - 90)
-        rotateTo(secondAnim, secondFractional * 360 - 90)
+        var s = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds()
+        if (s === lastSec) return
+        var fresh = lastSec < 0
+        var wrapped = !fresh && s < lastSec - 40000
+        lastSec = s
+        var secDeg = s * 6 - 90
+        var minDeg = s * 0.1 - 90
+        var hourDeg = s * (360 / 43200) - 90
+        if (fresh || wrapped) {
+            secondAnim.jump(secDeg)
+            minuteAnim.jump(minDeg)
+            hourAnim.jump(hourDeg)
+        } else {
+            secondAnim.run(secDeg, 320, E.outElastic)
+            minuteAnim.run(minDeg, 320, E.outElastic)
+            hourAnim.run(hourDeg, 320, E.outElastic)
+        }
     }
 
     // ring (CircularContainer with BorderThickness 2)
