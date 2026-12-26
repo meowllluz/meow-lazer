@@ -75,17 +75,35 @@ PanelWindow {
             id: head
             width: parent.width
             height: 34
-            radius: M.radiusXs
-            color: headMa.containsMouse ? M.surface2 : "transparent"
-            Behavior on color { ColorAnimation { duration: 140 } }
+            color: "transparent"
+            // hover: accent tick + faint accent wash, title slides in a bit and turns accent
+            Rectangle {
+                x: 0
+                anchors.verticalCenter: parent.verticalCenter
+                width: 2
+                height: 14
+                radius: 1
+                color: MeowColors.accent
+                opacity: headMa.containsMouse ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: 150 } }
+            }
+            Rectangle {
+                anchors.fill: parent
+                radius: M.radiusXs
+                color: MeowColors.accentFill
+                opacity: headMa.containsMouse ? 0.07 : 0
+                Behavior on opacity { NumberAnimation { duration: 160 } }
+            }
             Text {
-                x: 2
+                x: headMa.containsMouse ? 12 : 2
                 anchors.verticalCenter: parent.verticalCenter
                 text: grp.title
                 color: headMa.containsMouse ? MeowColors.accent : MeowColors.text
                 font.family: M.fontSans
                 font.pixelSize: 15
                 font.weight: Font.Medium
+                Behavior on x { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                Behavior on color { ColorAnimation { duration: 150 } }
             }
             Text {
                 id: chev
@@ -98,6 +116,7 @@ PanelWindow {
                 font.pixelSize: 11
                 rotation: grp.open ? 0 : -90
                 Behavior on rotation { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                Behavior on color { ColorAnimation { duration: 150 } }
             }
             MouseArea {
                 id: headMa
@@ -819,22 +838,8 @@ PanelWindow {
                                 value: win.st ? win.st.visY : 240
                                 onMoved: function (v) { win.st.moveVis(win.st.visX, v) }
                             }
-                        }
 
-                        Group {
-                            title: "hot corners"
-                            open: false
-                            RowToggle {
-                                label: "hot corners"
-                                desc: "pointer in the top-left corner opens settings, top-right opens notifications"
-                                checked: win.st ? win.st.hotCorners : false
-                                onToggled: win.st.setHotCorners(!win.st.hotCorners)
-                            }
-                        }
-
-                        Group {
-                            title: "desktop clock"
-                            open: false
+                            // --- desktop clock (same dropdown as the visualizer) ---
                             RowToggle {
                                 label: "show on the desktop"
                                 desc: "text block on the wallpaper; drag it on the desktop to place"
@@ -930,6 +935,17 @@ PanelWindow {
                         }
 
                         Group {
+                            title: "hot corners"
+                            open: false
+                            RowToggle {
+                                label: "hot corners"
+                                desc: "pointer in the top-left corner opens settings, top-right opens notifications"
+                                checked: win.st ? win.st.hotCorners : false
+                                onToggled: win.st.setHotCorners(!win.st.hotCorners)
+                            }
+                        }
+
+                        Group {
                             title: "notifications"
                             open: false
                             RowToggle {
@@ -996,7 +1012,7 @@ PanelWindow {
                                     required property var modelData
                                     width: 330
                                     label: modelData.label
-                                    desc: "~/" + modelData.out
+                                    desc: modelData.out !== "" ? "~/" + modelData.out : "vault found automatically"
                                     checked: win.st ? win.st.cfg[modelData.key] === true : false
                                     onToggled: win.st.toggleTemplate(modelData.key)
                                 }

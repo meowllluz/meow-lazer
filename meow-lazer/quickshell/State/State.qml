@@ -357,7 +357,7 @@ QtObject {
     }
     Component.onCompleted: {
         MeowColors.useMatugen = settingsAdapter.themeEnabled
-        refreshWallpapers(); brightDetect.running = true; ffProbe.running = true
+        refreshWallpapers(); brightDetect.running = true; ffProbe.running = true; obsProbe.running = true
         compDetect.running = true; hyprState.running = true
         restartVis()
     }
@@ -602,6 +602,18 @@ QtObject {
         }
     }
 
+    // obsidian vault (first ~/*/.obsidian found): the snippet lands in <vault>/.obsidian/snippets/
+    property string obsidianVault: ""
+    property Process obsProbe: Process {
+        command: ["sh", "-c", "find \"$HOME\" -maxdepth 3 -name .obsidian -type d 2>/dev/null | head -1"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var p = text.trim()
+                st.obsidianVault = p.endsWith("/.obsidian") ? p.slice(0, -10) : ""
+            }
+        }
+    }
+
     // Only enabled templates are written into the generated matugen config.
     readonly property var templateList: [
         { key: "kitty", label: "kitty", out: ".config/kitty/themes/meow.conf", tmpl: "kitty.conf.in" },
@@ -648,7 +660,17 @@ QtObject {
         { key: "winterm", label: "Windows Terminal", out: ".config/meow-lazer/windows-term.json", tmpl: "apps/windows_term.json" },
         { key: "wine", label: "wine", out: ".config/meow-lazer/meow.reg", tmpl: "apps/wine.reg" },
         { key: "zenchrome", label: "zen (userChrome)", out: ".config/meow-lazer/zen-userChrome.css", tmpl: "apps/zen-userchrome.css" },
-        { key: "zencontent", label: "zen (userContent)", out: ".config/meow-lazer/zen-userContent.css", tmpl: "apps/zen-usercontent.css" }
+        { key: "zencontent", label: "zen (userContent)", out: ".config/meow-lazer/zen-userContent.css", tmpl: "apps/zen-usercontent.css" },
+        { key: "obs", label: "OBS Studio", out: ".config/obs-studio/themes/meow.obt", tmpl: "apps/obs.obt" },
+        { key: "obsidian", label: "obsidian snippet", out: "", tmpl: "apps/obsidian.css" },
+        { key: "gnome", label: "gnome-shell", out: ".local/share/themes/meow/gnome-shell/gnome-shell.css", tmpl: "apps/gnome-shell.css" },
+        { key: "mcfly", label: "mcfly", out: ".config/meow-lazer/mcfly.toml", tmpl: "apps/mcfly.toml" },
+        { key: "steam", label: "steam", out: ".config/meow-lazer/steam.css", tmpl: "apps/steam.css" },
+        { key: "zellij", label: "zellij", out: ".config/zellij/themes/meow.kdl", tmpl: "apps/zellij-theme.kdl.tera" },
+        { key: "labwc", label: "labwc", out: ".config/labwc/themerc-override", tmpl: "apps/labwc" },
+        { key: "cosmic", label: "cosmic", out: ".config/matugen/themes/meow_cosmic.theme.ron", tmpl: "apps/cosmic_theme.ron", post: "python3 \"{T}/apps/cosmic_postprocess.py\" \"$HOME/.config/matugen/themes/meow_cosmic.theme.ron\"" },
+        { key: "sway", label: "sway", out: ".config/sway/meow-colors.conf", tmpl: "apps/sway.conf" },
+        { key: "mango", label: "mangowc", out: ".config/mango/meow-colors.conf", tmpl: "apps/mango.conf" }
     ]
 
     // ---- theme pipeline: settings -> matugen config -> Palette.js + app themes
@@ -690,10 +712,17 @@ QtObject {
         for (var i = 0; i < st.templateList.length; i++) {
             var t = st.templateList[i]
             if (!cfg[t.key]) continue
+            if (t.out === "") continue          // dynamic output (firefox profile, obsidian vault)
             lines.push("")
             lines.push("[templates." + t.key + "]")
             lines.push('input_path = "' + st.templatesDir + '/' + t.tmpl + '"')
             lines.push('output_path = "' + st.home + '/' + t.out + '"')
+        }
+        if (cfg.obsidian && st.obsidianVault !== "") {
+            lines.push("")
+            lines.push("[templates.obsidian]")
+            lines.push('input_path = "' + st.templatesDir + '/apps/obsidian.css"')
+            lines.push('output_path = "' + st.obsidianVault + '/.obsidian/snippets/meow.css"')
         }
         if (cfg.firefox && st.firefoxProfile !== "") {
             lines.push("")
@@ -703,7 +732,20 @@ QtObject {
         }
         var cfgText = lines.join("\n") + "\n"
         var src = settingsAdapter.source === "color" ? ("color hex '" + settingsAdapter.color + "'") : ('image "' + settingsAdapter.wallpaper + '"')
-        var cmd = "mkdir -p '" + st.cacheDir + "' && printf '%s' \"$DOTS_MATUGEN_CFG\" > '" + st.cacheDir + "/matugen.toml'"
+        // matugen only creates the last directory of an output path, so every parent is made here
+        // first; a missing folder used to abort the rest of the render (permission denied)
+        var mk = "mkdir -p '" + st.cacheDir + "'"
+        for (var j = 0; j < st.templateList.length; j++) {
+            var e2 = st.templateList[j]
+            if (!cfg[e2.key]) continue
+            var outp = e2.out !== "" ? (st.home + "/" + e2.out) : ""
+            if (outp === "" && e2.key === "obsidian" && st.obsidianVault !== "") outp = st.obsidianVault + "/.obsidian/snippets/x.css"
+            if (outp === "" && e2.key === "firefox" && st.firefoxProfile !== "") outp = st.firefoxProfile + "/chrome/colors.css"
+            if (outp === "") continue
+            var dir = outp.slice(0, outp.lastIndexOf("/"))
+            if (dir !== "") mk += " && mkdir -p '" + dir + "'"
+        }
+        var cmd = mk + " && printf '%s' \"$DOTS_MATUGEN_CFG\" > '" + st.cacheDir + "/matugen.toml'"
         cmd += " && matugen -m " + settingsAdapter.mode + " -t " + settingsAdapter.scheme + " -c '" + st.cacheDir + "/matugen.toml' " + src
         st.themeError = ""
         st.themeRunning = true
@@ -813,6 +855,16 @@ QtObject {
             property bool wine: false
             property bool zenchrome: false
             property bool zencontent: false
+            property bool obs: false
+            property bool obsidian: false
+            property bool gnome: false
+            property bool mcfly: false
+            property bool steam: false
+            property bool zellij: false
+            property bool labwc: false
+            property bool cosmic: false
+            property bool sway: false
+            property bool mango: false
         }
         onLoaded: {
             st.probeWallpaper()
@@ -926,7 +978,7 @@ QtObject {
                 // post hooks + firefox website css copy
                 for (var i = 0; i < st.templateList.length; i++) {
                     var e = st.templateList[i]
-                    if (e.post && cfg[e.key]) Quickshell.execDetached(["sh", "-c", e.post])
+                    if (e.post && cfg[e.key]) Quickshell.execDetached(["sh", "-c", e.post.replace("{T}", st.templatesDir)])
                 }
                 if (cfg.firefox && st.firefoxProfile !== "")
                     Quickshell.execDetached(["sh", "-c", "mkdir -p '" + st.firefoxProfile + "/chrome/websites' && cp '" + st.templatesDir + "/websites/'*.css '" + st.firefoxProfile + "/chrome/websites/'"])

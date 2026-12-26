@@ -53,58 +53,60 @@ PanelWindow {
     Behavior on sideX { NumberAnimation { duration: 500; easing.type: Easing.OutCubic } }
 
     // ---- switching animation: the new wallpaper flies in over the old one from a random side ----
-    property string basePath: ""
-    property string incoming: ""
+    // cur = committed wallpaper shown in the base image, pend = the incoming one on the overlay.
+    // Any switch that arrives mid-animation first commits the running one, so the state can
+    // never get stuck between two images (that was the flicker/black screen bug).
+    property string cur: ""
+    property string pend: ""
     property bool animating: false
     property real dirX: 1
     property real dirY: 0
     OsuAnim { id: slideIn; curve: M.easeEmph; from: 1; to: 1 }
 
+    function finishSwitch() {
+        doneTimer.stop()
+        if (wp.pend !== "") wp.cur = wp.pend
+        wp.pend = ""
+        wp.animating = false
+    }
     function startSwitch() {
         if (path === "") return
-        if (basePath === "") { basePath = path; return }
-        if (path === basePath && !animating) return
+        if (wp.animating) finishSwitch()
+        if (wp.cur === path) return
         var animate = st ? st.wallAnim !== false : true
-        if (!animate || animating) { basePath = path; incoming = ""; animating = false; return }
-        incoming = path
+        if (wp.cur === "" || !animate) { wp.cur = path; return }
+        wp.pend = path
         var sides = [[-1, 0], [1, 0], [0, -1], [0, 1]]
         var s = sides[Math.floor(Math.random() * sides.length)]
-        dirX = s[0]
-        dirY = s[1]
-        animating = true
+        wp.dirX = s[0]
+        wp.dirY = s[1]
+        wp.animating = true
         slideIn.jump(0)
         slideIn.run(1, 520, M.easeEmph)
         doneTimer.restart()
     }
     onPathChanged: startSwitch()
     Component.onCompleted: startSwitch()
-    Timer {
-        id: doneTimer
-        interval: 540
-        onTriggered: {
-            if (wp.incoming !== "") wp.basePath = wp.incoming
-            wp.incoming = ""
-            wp.animating = false
-        }
-    }
+    Timer { id: doneTimer; interval: 540; onTriggered: wp.finishSwitch() }
 
-    // old wallpaper underneath
+    // committed wallpaper underneath (synchronous: the overlay already cached the new file, so
+    // swapping the base after the slide never blanks or flickers)
     Image {
         anchors.fill: parent
-        source: wp.basePath !== "" ? "file://" + wp.basePath : ""
+        source: wp.cur !== "" ? "file://" + wp.cur : ""
         fillMode: Image.PreserveAspectCrop
-        asynchronous: true
+        asynchronous: false
         cache: true
         scale: wp.motion ? 1 + wp.amount : 1.0
         Behavior on scale { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
         transform: Translate { x: wp.parX + wp.sideX; y: wp.parY }
     }
-    // new wallpaper on top, sliding in from the chosen side
+    // incoming wallpaper on top, sliding in from the chosen side
     Image {
         id: overlay
         anchors.fill: parent
-        visible: wp.incoming !== ""
-        source: wp.incoming !== "" ? "file://" + wp.incoming : ""
+        visible: wp.animating && wp.pend !== ""
+        source: wp.pend !== "" ? "file://" + wp.pend : ""
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         cache: true

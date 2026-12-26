@@ -9,12 +9,12 @@ import "../Theme/OsEasing.js" as E
 import "../Components"
 import "../Theme"
 
-// Bottom-docked launcher drawer (meow-lazer).
+// Bottom-docked launcher drawer (meow-lazer). Two separate modes, Tab switches:
 //   apps       - app list (or an icon-only grid, settings -> launcher view) with a search strip
 //                at the bottom. All keys are captured on the root item: printable keys append to
 //                the query, Backspace deletes, arrows move, Enter launches.
-//   wallpapers - the app list stays on top, a rectangular preview strip sits below it; left/right
-//                arrows slide the preview from one wallpaper to the other, Enter applies.
+//   wallpapers - only the wallpaper picker: rectangular preview, left/right arrows slide from one
+//                wallpaper to the next with a smooth transition, Enter applies.
 PanelWindow {
     id: win
     property var st
@@ -56,7 +56,7 @@ PanelWindow {
         return out
     }
     readonly property var wallList: st ? st.wallpapers : []
-    readonly property string curWall: wallList.length > 0 ? wallList[Math.min(wallIndex, wallList.length - 1)] : ""
+    readonly property string curWall: wallList.length > 0 ? wallList[Math.max(0, Math.min(wallIndex, wallList.length - 1))] : ""
     readonly property string prevWall: wallList.length > 0 ? wallList[Math.max(0, Math.min(prevWallIndex, wallList.length - 1))] : ""
 
     function launch() {
@@ -102,8 +102,7 @@ PanelWindow {
     }
     function moveSelH(d) {
         var n = apps.length
-        if (n === 0) return
-        if (!grid) return
+        if (n === 0 || !grid) return
         selected = Math.max(0, Math.min(n - 1, selected + d))
     }
 
@@ -119,6 +118,13 @@ PanelWindow {
             if (st) st.launcherQuery = ""
             selected = 0
             mode = st ? st.launcherMode : "apps"
+            if (mode === "wallpapers") {
+                var ws = wallList
+                var cur = st ? st.wallpaperFor(screenName) : ""
+                var i = ws.indexOf(cur)
+                wallIndex = i >= 0 ? i : 0
+                prevWallIndex = wallIndex
+            }
             shown = true
             slide.run(1, 460, M.easeEmph)
             fade.run(1, 220, M.easeStd)
@@ -200,10 +206,11 @@ PanelWindow {
         Rectangle {
             id: panel
             width: 620
-            height: Math.min(win.mode === "apps" ? 520 : 640, root.height - 10)
+            height: Math.min(win.mode === "apps" ? 520 : 560, root.height - 10)
             x: Math.round((root.width - width) / 2)
-            readonly property real sink: 26
-            y: root.height - height + sink + (1 - slide.value) * (height + sink)
+            // sits on the bottom edge (no sink: the last rows of the list stay readable);
+            // slides up from below the screen
+            y: root.height - height + (1 - slide.value) * (height + 10)
             radius: M.radiusL
             color: MeowColors.bg
             border.width: 1
@@ -356,7 +363,6 @@ PanelWindow {
                 boundsBehavior: Flickable.StopAtBounds
                 cellWidth: 96
                 cellHeight: 92
-                readonly property int cols: Math.max(1, Math.floor(width / cellWidth))
 
                 add: Transition {
                     NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 160; easing.type: Easing.OutCubic }
@@ -466,57 +472,21 @@ PanelWindow {
                 }
             }
 
-            // =================== wallpapers mode: apps on top, preview below ===================
+            // =================== wallpapers: preview only ===================
             Item {
                 id: wallPane
                 visible: win.mode === "wallpapers"
                 anchors { left: parent.left; right: parent.right; top: headLine.bottom; bottom: parent.bottom }
                 anchors.leftMargin: 26
                 anchors.rightMargin: 26
-                anchors.topMargin: 10
+                anchors.topMargin: 14
                 anchors.bottomMargin: 14
 
                 readonly property var ws: win.wallList
-                readonly property real appsH: Math.min(150, Math.round(height * 0.28))
-
-                // compact app rows above the preview (context; the wallpaper actions own the keys)
-                ListView {
-                    id: wallApps
-                    anchors { left: parent.left; right: parent.right; top: parent.top }
-                    height: wallPane.appsH
-                    clip: true
-                    model: win.apps
-                    interactive: false
-                    boundsBehavior: Flickable.StopAtBounds
-                    spacing: 4
-                    delegate: Item {
-                        required property var modelData
-                        width: wallApps.width
-                        height: 30
-                        opacity: 0.55
-                        IconImage {
-                            id: wIcon
-                            x: 4
-                            anchors.verticalCenter: parent.verticalCenter
-                            implicitSize: 16
-                            source: modelData.icon ? Quickshell.iconPath(modelData.icon) : ""
-                        }
-                        Text {
-                            anchors.left: wIcon.right
-                            anchors.leftMargin: 10
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: modelData.name
-                            color: MeowColors.muted
-                            font.family: M.fontSans
-                            font.pixelSize: 13
-                        }
-                    }
-                }
 
                 Rectangle {
                     id: previewFrame
-                    anchors { left: parent.left; right: parent.right; top: wallApps.bottom; bottom: hintRow.top }
-                    anchors.topMargin: 10
+                    anchors { left: parent.left; right: parent.right; top: parent.top; bottom: hintRow.top }
                     anchors.bottomMargin: 10
                     radius: 0            // rectangular, like the wall it previews
                     color: MeowColors.surface
@@ -534,7 +504,7 @@ PanelWindow {
                         asynchronous: true
                         cache: true
                         x: -(win.wallDir) * wallSlide.value * width
-                        opacity: wallSlide.value < 0.999 ? 1 : 0
+                        visible: wallSlide.value < 0.999
                     }
                     Image {
                         id: curImg
@@ -545,7 +515,6 @@ PanelWindow {
                         asynchronous: true
                         cache: true
                         x: (win.wallDir) * (1 - wallSlide.value) * width
-                        opacity: wallSlide.value > 0.001 ? 1 : 0
                     }
                     Text {
                         anchors.centerIn: parent

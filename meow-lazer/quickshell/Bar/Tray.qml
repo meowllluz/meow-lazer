@@ -20,9 +20,8 @@ Row {
         delegate: Item {
             id: item
             required property var modelData
-            width: visible ? 24 : 0
+            width: 24
             height: 24
-            visible: true
 
             Rectangle {
                 anchors.fill: parent
@@ -30,15 +29,29 @@ Row {
                 color: hover.hovered ? MeowColors.surface2 : "transparent"
                 Behavior on color { ColorAnimation { duration: 130 } }
             }
+            // Quickshell turns SNI IconPixmap into "image://qspixmap/<id>/<n>" URLs, theme icons
+            // stay plain names (resolved through Quickshell.iconPath), absolute paths get file://
+            property string iconSrc: {
+                var ic = item.modelData.icon || ""
+                if (ic === "") return ""
+                if (ic.indexOf("image://") === 0) return ic
+                if (ic.charAt(0) === "/") return "file://" + ic
+                return Quickshell.iconPath(ic, true)
+            }
             IconImage {
+                id: trayIcon
                 anchors.centerIn: parent
                 implicitSize: 17
-                source: {
-                    var ic = item.modelData.icon || ""
-                    if (ic === "") return ""
-                    if (ic.charAt(0) === "/") return "file://" + ic
-                    return Quickshell.iconPath(ic, true)
-                }
+                source: item.iconSrc
+                visible: status === Image.Ready
+            }
+            Text {
+                anchors.centerIn: parent
+                visible: trayIcon.status !== Image.Ready
+                text: "\uf0e7"
+                color: MeowColors.text
+                font.family: T.iconFamily
+                font.pixelSize: 15
             }
             HoverHandler { id: hover }
             MouseArea {

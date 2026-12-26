@@ -194,11 +194,19 @@ PanelWindow {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
 
-            // system tray (StatusNotifierItem)
-            Tray {
-                st: bar.st
-                win: bar
-                anchors.verticalCenter: parent.verticalCenter
+            // system tray (StatusNotifierItem): 5 px padding either side, centred vertically
+            Item {
+                id: trayWrap
+                width: trayItem.width + 20
+                height: 24
+                y: Math.round((parent.height - height) / 2)
+                Tray {
+                    id: trayItem
+                    x: 10
+                    anchors.verticalCenter: parent.verticalCenter
+                    st: bar.st
+                    win: bar
+                }
             }
 
             // system counters: RAM, CPU, GPU temp, VRAM, battery (laptops)
