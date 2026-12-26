@@ -1,0 +1,79 @@
+# dots — шелл Meow Linux
+
+Шелл на Quickshell в стилистике **osu!lazer**: тулбар, кнопки, лого, тайминги и кривые
+анимаций взяты из исходников `ppy/osu` и `ppy/osu-framework`. Часть
+[Meow Linux](https://github.com/meowllluz/meow-linux).
+
+*by AI agent*
+
+## Что внутри
+
+| часть | файл | заметки |
+|---|---|---|
+| верхний бар | `Bar/Bar.qml` | высота 40 px (`Toolbar.HEIGHT`), слева лого + воркспейсы, справа статус, часы, настройки |
+| лаунчер | `Launcher/Launcher.qml` | поле поиска (OsuTextBox 40 px, радиус 5) + список приложений, `↑ ↓ enter esc` |
+| настройки | `Settings/SettingsWindow.qml` | сайдбар с розовой полоской; «Общее» — шрифт интерфейса, «Цвета» — тумблеры шаблонов matugen |
+| OSD | `Osd/Osd.qml` | пилюля снизу по центру для громкости/выключения звука |
+| уведомления | `Notifications/NotificationHost.qml` | карточки справа сверху (NotificationServer) |
+| тема | `State/State.qml`, `theme/templates/` | конвейер matugen: обои → `Theme/Palette.js` + темы приложений |
+| анимации | `Theme/OsEasing.js`, `Components/OsuAnim.qml` | точные кривые osu, `*.run(value, ms, easing)` как `ScaleTo()` |
+
+## Что нужно
+
+- `quickshell` (extra), `matugen` (extra)
+- `Symbols Nerd Font` для иконок
+- любой шрифт интерфейса (по умолчанию `Google Sans`, меняется в настройках → «Общее»)
+- `Hyprland` опционально: кнопки воркспейсов появляются, когда Hyprland подключён
+
+## Запуск
+
+```sh
+qs -p ~/meowlinux/meow-dotfiles/dots/quickshell   # из репозитория
+# после `meow dots`:  qs -c dots
+```
+
+IPC (бинды, скрипты):
+
+```sh
+qs -c dots ipc call dots toggleLauncher
+qs -c dots ipc call dots toggleSettings
+qs -c dots ipc call dots applyTheme
+qs -c dots ipc call dots setFont "Inter"
+qs -c dots ipc call dots osd 0.65
+```
+
+## Темы (matugen)
+
+Настройки в `~/.config/dots/settings.json`: `font`, `wallpaper`, `source`
+(`wallpaper` или `color`), `color`, `mode` (`dark`/`light`), `scheme` и булев флаг на
+каждый шаблон. При первом запуске обои ищутся в `~/Pictures/wp/wp*.png`, иначе —
+любая картинка из `~/Pictures/wp`.
+
+«Применить» собирает `~/.cache/dots/matugen.toml` из настроек и запускает `matugen`;
+рендерятся только включённые шаблоны.
+
+| шаблон | куда пишет | что докрутить руками один раз |
+|---|---|---|
+| (всегда) `Palette.js.in` | `<shell>/Theme/Palette.js` | — |
+| `kitty.conf.in` | `~/.config/kitty/themes/dots.conf` | `include themes/dots.conf` в kitty.conf |
+| `gtk3.css.in` | `~/.config/gtk-3.0/dots.css` | `@import url("dots.css");` в gtk.css |
+| `gtk4.css.in` | `~/.config/gtk-4.0/dots.css` | `@import url("dots.css");` в gtk.css |
+| `btop.theme.in` | `~/.config/btop/themes/dots.theme` | выбрать тему `dots` в настройках btop |
+| `helix.toml.in` | `~/.config/helix/themes/dots.toml` | `theme = "dots"` в config.toml helix |
+
+Шаблоны `gtk3/gtk4/btop/helix` адаптированы из Noctalia (MIT). `base16` от matugen для
+картинок сломан (акценты сваливаются в цвет фона), поэтому терминальная палитра
+считается из ролей M3 в `Palette.js` (`term[]`).
+
+## Константы стиля (из исходников osu!lazer)
+
+- `Toolbar.HEIGHT = 40`, кнопка тулбара 40×40, иконка 20, `CornerRadius` 5 (кнопки/поля), 6 (тулбар), 10 (карточки)
+- hover: вход 300 мс OutQuint / выход 200 мс Out; вспышка клика 50→800 мс (ToolbarButton)
+- `OsuButton`: hover 0.2→0.1 (40→800 мс), нажатие scale 0.9 за 4000 мс OutQuint, отпуск 1 за 1000 мс OutElastic
+- `OsuLogo`: пульс на бит −2 % за 60 мс, возврат за `beatLength·2` OutQuint; hover 1.1 OutElastic 500 мс
+- easing: `Theme/OsEasing.js` (формулы из `osu.Framework/Graphics/Transforms/DefaultEasingFunction.cs`)
+- роли палитры: `osu.Game/Graphics/OsuColour.cs` (брендовые цвета osu! всегда фиксированы: `osuPink #ff66ab`, `osuYellow #ffcc22`, …)
+
+## Лицензия
+
+GPL-2.0 (`LICENSE`).
