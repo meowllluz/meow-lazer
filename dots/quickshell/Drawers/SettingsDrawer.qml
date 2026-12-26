@@ -427,7 +427,7 @@ PanelWindow {
 
                         Text {
                             width: parent.width
-                            text: "control center \u2014 the same controls as in the notifications panel footer"
+                            text: "control center: same controls as in the notifications panel footer"
                             color: M.muted
                             font.family: M.fontMono
                             font.pixelSize: 10
