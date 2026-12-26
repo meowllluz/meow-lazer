@@ -25,8 +25,7 @@ PanelWindow {
     readonly property string query: st ? st.launcherQuery : ""
     property int selected: 0
     property int wallIndex: 0
-    property int prevWallIndex: 0
-    property real wallDir: 1
+    readonly property int wallCols: 3
 
     readonly property bool grid: st ? st.launcherView === "grid" : false
 
@@ -57,7 +56,7 @@ PanelWindow {
     }
     readonly property var wallList: st ? st.wallpapers : []
     readonly property string curWall: wallList.length > 0 ? wallList[Math.max(0, Math.min(wallIndex, wallList.length - 1))] : ""
-    readonly property string prevWall: wallList.length > 0 ? wallList[Math.max(0, Math.min(prevWallIndex, wallList.length - 1))] : ""
+    function currentWall() { return st ? st.wallpaperFor(screenName) : "" }
 
     function launch() {
         var e = apps[selected]
@@ -73,17 +72,20 @@ PanelWindow {
             var cur = st ? st.wallpaperFor(screenName) : ""
             var i = ws.indexOf(cur)
             wallIndex = i >= 0 ? i : 0
-            prevWallIndex = wallIndex
         }
         root.forceActiveFocus()
     }
-    function stepWall(d) {
-        if (wallList.length === 0) return
-        prevWallIndex = wallIndex
-        wallDir = d
-        wallIndex = (wallIndex + d + wallList.length) % wallList.length
-        wallSlide.jump(0)
-        wallSlide.run(1, 300, M.easeStd)
+    function moveWall(dx, dy) {
+        var n = wallList.length
+        if (n === 0) return
+        var i = wallIndex
+        if (dx !== 0) i = Math.max(0, Math.min(n - 1, i + dx))
+        if (dy !== 0) {
+            var j = i + dy * wallCols
+            if (j >= 0 && j < n) i = j
+        }
+        wallIndex = i
+        wallGrid.positionViewAtIndex(i, GridView.Contain)
     }
     function applyWall() {
         if (curWall === "") return
@@ -109,7 +111,6 @@ PanelWindow {
     OsuAnim { id: slide; curve: M.easeEmph; from: 0; to: 0 }
     OsuAnim { id: fade; curve: M.easeStd; from: 0; to: 0 }
     OsuAnim { id: dim; curve: M.easeStd; from: 0; to: 0 }
-    OsuAnim { id: wallSlide; curve: M.easeStd; from: 1; to: 1 }
     OsuAnim { id: caretBlink; curve: E.linear; from: 0; to: 0 }
 
     onOpenChanged: {
@@ -123,7 +124,6 @@ PanelWindow {
                 var cur = st ? st.wallpaperFor(screenName) : ""
                 var i = ws.indexOf(cur)
                 wallIndex = i >= 0 ? i : 0
-                prevWallIndex = wallIndex
             }
             shown = true
             slide.run(1, 460, M.easeEmph)
@@ -131,6 +131,8 @@ PanelWindow {
             dim.run(0.5, 320, M.easeStd)
             Qt.callLater(function () { root.forceActiveFocus() })
         } else if (shown) {
+            // a wallpaper request is one-shot: the next open is the app list again
+            if (st && st.launcherMode !== "apps") st.launcherMode = "apps"
             slide.run(0, 320, M.easeEmph)
             fade.run(0, 200, M.easeStd)
             dim.run(0, 240, M.easeStd)
@@ -169,8 +171,10 @@ PanelWindow {
         Keys.onPressed: function (event) {
             if (win.mode === "wallpapers") {
                 if (event.key === Qt.Key_Tab) { win.setMode("apps"); event.accepted = true; return }
-                if (event.key === Qt.Key_Left) { win.stepWall(-1); event.accepted = true; return }
-                if (event.key === Qt.Key_Right) { win.stepWall(1); event.accepted = true; return }
+                if (event.key === Qt.Key_Left) { win.moveWall(-1, 0); event.accepted = true; return }
+                if (event.key === Qt.Key_Right) { win.moveWall(1, 0); event.accepted = true; return }
+                if (event.key === Qt.Key_Up) { win.moveWall(0, -1); event.accepted = true; return }
+                if (event.key === Qt.Key_Down) { win.moveWall(0, 1); event.accepted = true; return }
                 if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { win.applyWall(); event.accepted = true; return }
                 if (event.key === Qt.Key_Escape) { win.st.launcherOpen = false; event.accepted = true; return }
                 return
@@ -381,9 +385,9 @@ PanelWindow {
                         width: 72
                         height: 72
                         radius: M.radiusM
-                        color: gcell.hi ? MeowColors.surface2 : "transparent"
+                        color: gcell.hi ? MeowColors.surface2 : MeowColors.surface
                         border.width: 1
-                        border.color: gcell.hi ? MeowColors.accent : "transparent"
+                        border.color: gcell.hi ? MeowColors.accent : MeowColors.border
                         Behavior on color { ColorAnimation { duration: 150 } }
                         Behavior on border.color { ColorAnimation { duration: 160 } }
                         scale: gcell.hi ? 1.06 : 1.0
@@ -472,93 +476,75 @@ PanelWindow {
                 }
             }
 
-            // =================== wallpapers: preview only ===================
+            // =================== wallpapers: rectangular grid (same panel as apps) ===================
             Item {
                 id: wallPane
                 visible: win.mode === "wallpapers"
                 anchors { left: parent.left; right: parent.right; top: headLine.bottom; bottom: parent.bottom }
                 anchors.leftMargin: 26
                 anchors.rightMargin: 26
-                anchors.topMargin: 14
-                anchors.bottomMargin: 14
+                anchors.topMargin: 12
+                anchors.bottomMargin: 12
 
                 readonly property var ws: win.wallList
 
-                Rectangle {
-                    id: previewFrame
+                GridView {
+                    id: wallGrid
                     anchors { left: parent.left; right: parent.right; top: parent.top; bottom: hintRow.top }
-                    anchors.bottomMargin: 10
-                    radius: 0            // rectangular, like the wall it previews
-                    color: MeowColors.surface
-                    border.width: 1
-                    border.color: MeowColors.border
+                    anchors.bottomMargin: 8
                     clip: true
+                    model: wallPane.ws
+                    currentIndex: win.wallIndex
+                    boundsBehavior: Flickable.StopAtBounds
+                    cellWidth: Math.floor(width / win.wallCols)
+                    cellHeight: Math.round(cellWidth * 9 / 16) + 6
 
-                    // previous image slides out, the new one slides in from the direction we moved
-                    Image {
-                        id: prevImg
-                        anchors.fill: parent
-                        anchors.margins: 2
-                        source: win.prevWall !== "" ? "file://" + win.prevWall : ""
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        cache: true
-                        x: -(win.wallDir) * wallSlide.value * width
-                        visible: wallSlide.value < 0.999
-                    }
-                    Image {
-                        id: curImg
-                        anchors.fill: parent
-                        anchors.margins: 2
-                        source: win.curWall !== "" ? "file://" + win.curWall : ""
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        cache: true
-                        x: (win.wallDir) * (1 - wallSlide.value) * width
-                    }
-                    Text {
-                        anchors.centerIn: parent
-                        visible: wallPane.ws.length === 0
-                        text: "no images in the wallpaper folder"
-                        color: MeowColors.muted
-                        font.family: M.fontMono
-                        font.pixelSize: 12
-                    }
+                    delegate: Item {
+                        id: wg
+                        required property var modelData
+                        required property int index
+                        readonly property bool sel: index === win.wallIndex
+                        width: wallGrid.cellWidth
+                        height: wallGrid.cellHeight
 
-                    Repeater {
-                        model: [{ d: -1, g: "\uf104" }, { d: 1, g: "\uf105" }]
-                        delegate: Item {
-                            required property var modelData
-                            anchors.verticalCenter: parent.verticalCenter
-                            anchors.left: modelData.d < 0 ? parent.left : undefined
-                            anchors.right: modelData.d < 0 ? undefined : parent.right
-                            anchors.leftMargin: 10
-                            anchors.rightMargin: 10
-                            width: 36; height: 36
-                            Rectangle {
+                        Rectangle {
+                            anchors.fill: parent
+                            anchors.margins: 3
+                            radius: 0                    // rectangular tiles
+                            color: MeowColors.surface
+                            border.width: 1
+                            border.color: wg.sel ? MeowColors.accent : (wgMouse.containsMouse ? MeowColors.muted : MeowColors.border)
+                            clip: true
+                            Behavior on border.color { ColorAnimation { duration: 140 } }
+                            Image {
                                 anchors.fill: parent
-                                radius: 0
-                                color: MeowColors.bg
-                                border.width: 1
-                                border.color: arrowMa.containsMouse ? MeowColors.accent : MeowColors.border
-                                opacity: arrowMa.containsMouse ? 0.95 : 0.72
+                                anchors.margins: 1
+                                source: "file://" + wg.modelData
+                                fillMode: Image.PreserveAspectCrop
+                                sourceSize: Qt.size(360, 210)
+                                asynchronous: true
+                                cache: true
+                                opacity: wg.sel ? 1.0 : 0.82
                                 Behavior on opacity { NumberAnimation { duration: 150 } }
-                                Behavior on border.color { ColorAnimation { duration: 150 } }
                             }
                             Text {
-                                anchors.centerIn: parent
-                                text: modelData.g
-                                color: MeowColors.text
-                                font.family: T.iconFamily
-                                font.pixelSize: 14
+                                visible: win.currentWall() === wg.modelData
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                anchors.rightMargin: 4
+                                anchors.bottomMargin: 2
+                                text: "on desktop"
+                                color: MeowColors.accent
+                                font.family: M.fontMono
+                                font.pixelSize: 9
                             }
-                            MouseArea {
-                                id: arrowMa
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: win.stepWall(modelData.d)
-                            }
+                        }
+                        MouseArea {
+                            id: wgMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: { win.wallIndex = wg.index; win.applyWall() }
                         }
                     }
                 }
@@ -571,7 +557,7 @@ PanelWindow {
                     Text {
                         anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - 260
+                        width: parent.width - 300
                         elide: Text.ElideMiddle
                         text: (win.wallIndex + 1) + " / " + wallPane.ws.length + "  ·  " + (win.curWall !== "" ? win.curWall.split("/").pop() : "")
                         color: MeowColors.text
@@ -581,7 +567,7 @@ PanelWindow {
                     Text {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "\u2190 \u2192  enter apply  ·  " + (win.st && win.st.wallpaperAll ? "all monitors" : "this monitor")
+                        text: "\u2190 \u2191 \u2193 \u2192  select  ·  enter apply  ·  " + (win.st && win.st.wallpaperAll ? "all monitors" : "this monitor")
                         color: MeowColors.muted
                         font.family: M.fontMono
                         font.pixelSize: 11

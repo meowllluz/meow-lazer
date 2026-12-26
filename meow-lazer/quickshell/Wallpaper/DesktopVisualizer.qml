@@ -43,23 +43,53 @@ PanelWindow {
         height: Math.ceil(box.height) + 28
     }
 
-    // rendered levels (eased towards the incoming frame)
-    property var shown: []
+    // physics: every bar is a particle. An incoming jump kicks it upward (visBounce = kick
+    // strength, %), gravity (visGravity, 1..100) pulls it back down to the audio level; hitting
+    // the top rebounds a little. This also removes the old frame-to-frame flicker: heights only
+    // change by velocity*dt, no more jumping straight to the raw sample.
+    property var cur: []
+    property var vel: []
+    property var prevTarget: []
+    property real lastT: 0
+
     function feed() {
         var src = levels
-        var n = Math.max(src.length, shown.length)
-        if (src.length === 0 && shown.length === 0) return
-        var next = []
-        for (var i = 0; i < src.length; i++) {
-            var cur = shown[i] !== undefined ? shown[i] : 0
-            next.push(cur + (src[i] - cur) * 0.45)
+        var n = src.length
+        if (n === 0) return
+        var now = Date.now()
+        var dt = lastT > 0 ? Math.min(0.08, Math.max(0.008, (now - lastT) / 1000)) : 1 / 30
+        lastT = now
+        var g = (st ? st.visGravity : 35) / 100 * 420
+        var bk = (st ? st.visBounce : 100) / 100
+        var c = [], v = [], p = []
+        var sameLen = cur.length === n
+        for (var i = 0; i < n; i++) {
+            var L = src[i]
+            var ci = sameLen ? cur[i] : 0
+            var vi = sameLen ? vel[i] : 0
+            var pi = sameLen ? prevTarget[i] : 0
+            var d = L - pi
+            if (d > 0) vi += d * bk * 9.0
+            p.push(L)
+            ci += vi * dt
+            vi -= g * dt
+            if (ci < L) { ci = L; if (vi < 0) vi = 0 }
+            if (ci > 100) { ci = 100; vi = -Math.abs(vi) * 0.35 * bk }
+            c.push(ci)
+            v.push(vi)
         }
-        shown = next
+        cur = c
+        vel = v
+        prevTarget = p
         canvas.requestPaint()
     }
     Connections {
         target: viz.st
         function onVisDataChanged() { viz.feed() }
+    }
+    Connections {
+        target: viz.st
+        function onVisEnabledChanged() { if (!viz.st.visEnabled) { viz.cur = []; viz.vel = []; viz.prevTarget = []; viz.lastT = 0 } }
     }
 
     Item {
@@ -72,13 +102,13 @@ PanelWindow {
         Canvas {
             id: canvas
             anchors.fill: parent
-            renderStrategy: Canvas.Cooperative
+            renderStrategy: Canvas.Immediate
             onPaint: {
                 var ctx = getContext("2d")
                 ctx.reset()
                 var w = width
                 var h = height
-                var lv = viz.shown
+                var lv = viz.cur
                 var n = lv.length
                 if (n === 0) return
                 ctx.fillStyle = viz.col

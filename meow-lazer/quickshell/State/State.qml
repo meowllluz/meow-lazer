@@ -15,6 +15,22 @@ QtObject {
     property string launcherQuery: ""
     property string launcherMode: "apps"      // apps | wallpapers (requests the launcher's mode)
     property bool userMenuOpen: false
+    // session action OSD: "lock" | "logout" -> show the OSD for a moment, then run the action
+    property string sessionOsd: ""
+    function startSession(kind) {
+        st.sessionOsd = kind
+        sessionTimer.restart()
+    }
+    property Timer sessionTimer: Timer {
+        id: sessionTimer
+        interval: 950
+        onTriggered: {
+            var k = st.sessionOsd
+            st.sessionOsd = ""
+            if (k === "lock") Quickshell.execDetached(["loginctl", "lock-session"])
+            else if (k === "logout") st.logout()
+        }
+    }
     property bool settingsOpen: false
     property bool notificationsOpen: false
     property bool playerOpen: false
@@ -483,6 +499,8 @@ QtObject {
     readonly property int visWidth: settingsAdapter.visWidth
     readonly property int visHeight: settingsAdapter.visHeight
     readonly property string visRole: settingsAdapter.visRole
+    readonly property int visGravity: settingsAdapter.visGravity
+    readonly property int visBounce: settingsAdapter.visBounce
     readonly property real visX: settingsAdapter.visX
     readonly property real visY: settingsAdapter.visY
     function setThemeEnabled(v) {
@@ -502,6 +520,8 @@ QtObject {
     function setVisWidth(v) { settingsAdapter.visWidth = Math.max(80, Math.min(1200, Math.round(v))); save() }
     function setVisHeight(v) { settingsAdapter.visHeight = Math.max(8, Math.min(300, Math.round(v))); save() }
     function setVisRole(v) { settingsAdapter.visRole = v; save() }
+    function setVisGravity(v) { settingsAdapter.visGravity = Math.max(1, Math.min(100, Math.round(v))); save() }
+    function setVisBounce(v) { settingsAdapter.visBounce = Math.max(10, Math.min(200, Math.round(v))); save() }
     function moveVis(x, y) {
         settingsAdapter.visX = Math.max(0, Math.round(x))
         settingsAdapter.visY = Math.max(0, Math.round(y))
@@ -515,7 +535,9 @@ QtObject {
     }
     function runDetached(args) { Quickshell.execDetached(args) }
     function logout() {
-        Quickshell.execDetached(["sh", "-c", "loginctl terminate-session self 2>/dev/null || pkill -x Hyprland"])
+        // ask Hyprland to exit; only if there is no Hyprland fall back to logind. Never pkill by
+        // name here: that could take down a different compositor instance.
+        Quickshell.execDetached(["sh", "-c", "if command -v hyprctl >/dev/null 2>&1 && hyprctl version >/dev/null 2>&1; then hyprctl dispatch exit >/dev/null 2>&1 || hyprctl dispatch 'hl.dsp.exit()' >/dev/null 2>&1; else loginctl terminate-session \"${XDG_SESSION_ID:-$(loginctl show-user \"$USER\" -p Sessions --value 2>/dev/null | awk '{print $1}')}\"; fi"])
     }
     // ---- audio visualizer (cava) ----
     property var visData: []
@@ -692,6 +714,7 @@ QtObject {
         else if (name === "player") playerOpen = true
     }
     function openLauncher() {
+        launcherMode = "apps"
         if (notificationsOpen) markAllRead()
         settingsOpen = false
         notificationsOpen = false
@@ -801,6 +824,8 @@ QtObject {
             property int visWidth: 320                 // widget width (px)
             property int visHeight: 48                 // tallest bar (px)
             property string visRole: "accent"          // accent | text | muted
+            property int visGravity: 35                // fall speed of the bars (1..100)
+            property int visBounce: 100                // kick strength on jumps / rebound (10..200 %)
             property real visX: 160
             property real visY: 240
             property bool clockEnabled: false          // desktop clock widget
@@ -942,6 +967,9 @@ QtObject {
         function setVisWidth(v: real) { st.setVisWidth(v) }
         function setVisHeight(v: real) { st.setVisHeight(v) }
         function setVisRole(v: string) { st.setVisRole(v) }
+        function setVisGravity(v: real) { st.setVisGravity(v) }
+        function setVisBounce(v: real) { st.setVisBounce(v) }
+        function session(kind: string) { st.startSession(kind) }
         function visPos(x: real, y: real) { st.moveVis(x, y); st.save() }
         function clockEnabled(v: bool) { st.setClockEnabled(v) }
         function clockFormat(f: string) { st.setClockFormat(f) }

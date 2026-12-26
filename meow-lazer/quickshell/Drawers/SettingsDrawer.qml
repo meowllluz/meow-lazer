@@ -810,6 +810,22 @@ PanelWindow {
                                 value: win.st ? win.st.visHeight : 48
                                 onMoved: function (v) { win.st.setVisHeight(v) }
                             }
+                            RowSlider {
+                                label: "gravity"
+                                from: 5
+                                to: 100
+                                unit: ""
+                                value: win.st ? win.st.visGravity : 35
+                                onMoved: function (v) { win.st.setVisGravity(v) }
+                            }
+                            RowSlider {
+                                label: "bounce"
+                                from: 10
+                                to: 200
+                                unit: "%"
+                                value: win.st ? win.st.visBounce : 100
+                                onMoved: function (v) { win.st.setVisBounce(v) }
+                            }
                             Row {
                                 spacing: 6
                                 Repeater {

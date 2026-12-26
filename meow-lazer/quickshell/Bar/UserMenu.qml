@@ -100,8 +100,7 @@ PanelWindow {
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
                             if (menu.st) menu.st.userMenuOpen = false
-                            if (modelData.label === "lock session") menu.st.runDetached(["loginctl", "lock-session"])
-                            else menu.st.logout()
+                            if (menu.st) menu.st.startSession(modelData.label === "lock session" ? "lock" : "logout")
                         }
                     }
                 }

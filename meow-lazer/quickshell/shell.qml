@@ -76,6 +76,7 @@ ShellRoot {
     Launcher { st: shellState }
     Osd { st: shellState }
     LayoutOsd { st: shellState }
+    SessionOsd { st: shellState }
     UserMenu { st: shellState }
     NotificationHost { st: shellState }
     SunDim { st: shellState }
