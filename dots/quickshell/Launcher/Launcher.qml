@@ -4,11 +4,13 @@ import Quickshell.Wayland
 import Quickshell.Widgets
 import "../Theme/Tokens.js" as T
 import "../Theme/OsEasing.js" as E
+import "../Theme/OsColors.js" as Os
 import "../Components"
 
 // Launcher in the osu!lazer design language (layout in osu 40 px units, scaled by T.uiScale):
 //   blocking overlay: dim = OsuGame.cs updateBlockingOverlayFade Gray(0.5f), 500 OutQuint
-//   centered panel 720x520, Background4 (#302e38), CornerRadius 5 (OsuTextBox radius)
+//   centred panel 720x520 in the toolbar palette: bg Gray(0.1) #191919, field #1e1e1e (Triangles Gray(30)),
+//     focus border #00ffaa (ActiveRuleset), hover = Gray(80) additive (≈ white 24.5%), highlight #00ffaa
 //   PopIn: MoveToY(0, 600, OutQuint) from above + FadeTo(1, 300, OutQuint)  (SettingsPanel.cs curves)
 //   PopOut: MoveToY(-height, 600, OutQuint) + FadeTo(0, 300, OutQuint)
 //   OsuTextBox: height 40, CornerRadius 5, Background5 (#24222a) -> focused Background4,
@@ -104,7 +106,9 @@ PanelWindow {
             x: Math.round((root.width - width) / 2)
             y: baseY - (1 - slide.value) * (baseY + height)
             radius: 5
-            color: "#302e38"
+            color: Os.toolbarBg
+            border.width: 1
+            border.color: "#2b2b2b"
             opacity: fade.value
 
             // search box — OsuTextBox
@@ -114,9 +118,9 @@ PanelWindow {
                 width: parent.width - 40
                 height: 40
                 radius: 5
-                color: search.activeFocus ? "#302e38" : "#24222a"
+                color: search.activeFocus ? Os.grayByte(40) : Os.selectorBg
                 border.width: search.activeFocus ? 2 : 0
-                border.color: "#8c66ff"
+                border.color: Os.activeRuleset
                 Behavior on color { ColorAnimation { duration: 100; easing.type: Easing.OutQuint } }
 
                 TextInput {
@@ -127,15 +131,15 @@ PanelWindow {
                     color: "#ffffff"
                     font.family: win.st ? win.st.font : T.defaultFont
                     font.pixelSize: 16
-                    selectionColor: "#8c66ff"
-                    selectedTextColor: "#ffffff"
+                    selectionColor: Os.activeRuleset
+                    selectedTextColor: "#000000"
                     clip: true
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         visible: search.text === ""
                         text: "type to search"
-                        color: "#948fa3"      // Foreground1
+                        color: "#8c8c8c"
                         font.family: win.st ? win.st.font : T.defaultFont
                         font.pixelSize: 16
                     }
@@ -166,7 +170,7 @@ PanelWindow {
                     required property var modelData
                     required property int index
                     width: list.width
-                    height: 17 + 4 * 2      // TEXT_SIZE + MARGIN_VERTICAL * 2
+                    height: 56
 
                     readonly property bool hi: index === win.selected || mouse.containsMouse
 
@@ -174,35 +178,43 @@ PanelWindow {
                     onHiChanged: boldIn.run(hi ? 1 : 0, 80, E.outQuint)
                     Component.onCompleted: boldIn.jump(hi ? 1 : 0)
 
+                    // hover = ToolbarButton HoverBackground (Gray(80) additive ≈ white 24.5%), 300 OutQuint
                     Rectangle {
                         anchors.fill: parent
-                        color: "#172023"    // BackgroundColourHover
-                        visible: row.hi
+                        radius: 4
+                        color: Os.a("#ffffff", Os.hoverWhite)
+                        opacity: boldIn.value
                     }
-                    IconImage {
-                        id: appIcon
+                    // icon plate (ToolbarButton content 40x40, CornerRadius 6, Gray(40))
+                    Rectangle {
                         x: 10
                         anchors.verticalCenter: parent.verticalCenter
-                        implicitSize: 17
-                        source: row.modelData.icon ? Quickshell.iconPath(row.modelData.icon) : ""
+                        width: 40; height: 40
+                        radius: 6
+                        color: Os.grayByte(40)
+                        IconImage {
+                            anchors.centerIn: parent
+                            implicitSize: 28
+                            source: row.modelData.icon ? Quickshell.iconPath(row.modelData.icon) : ""
+                        }
                     }
                     Text {
-                        x: 10 + 17 + 10
+                        x: 10 + 40 + 14
                         anchors.verticalCenter: parent.verticalCenter
                         text: row.modelData.name
                         color: "#ffffff"
                         opacity: 1 - boldIn.value
                         font.family: win.st ? win.st.font : T.defaultFont
-                        font.pixelSize: 17
+                        font.pixelSize: 20
                     }
                     Text {
-                        x: 10 + 17 + 10
+                        x: 10 + 40 + 14
                         anchors.verticalCenter: parent.verticalCenter
                         text: row.modelData.name
-                        color: "#ffcc22"    // Highlighted
+                        color: Os.activeRuleset
                         opacity: boldIn.value
                         font.family: win.st ? win.st.font : T.defaultFont
-                        font.pixelSize: 17
+                        font.pixelSize: 20
                         font.bold: true
                     }
                     MouseArea {

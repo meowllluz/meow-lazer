@@ -74,6 +74,39 @@ PanelWindow {
     }
     property bool shuffleOn: true
 
+    // MPRIS position is only pushed when the player feels like it; interpolate locally while
+    // playing and resync whenever the player reports a new position.
+    property real shownPosition: 0
+    property double posStamp: 0
+    function resyncPosition() {
+        if (!win.player) return
+        win.posStamp = Date.now()
+        win.shownPosition = win.player.position
+    }
+    Connections {
+        target: win.player
+        function onPositionChanged() { win.resyncPosition() }
+        function onIsPlayingChanged() { win.resyncPosition() }
+    }
+    onPlayerChanged: resyncPosition()
+    Timer {
+        interval: 200
+        repeat: true
+        running: win.visible && win.player !== null && win.player.isPlaying
+        onTriggered: {
+            var p = win.player
+            if (!p) return
+            var est = win.shownPosition + (Date.now() - win.posStamp) / 1000
+            var act = p.position
+            if (Math.abs(act - est) > 1.5 || act < win.shownPosition - 0.5) {
+                win.posStamp = Date.now()
+                win.shownPosition = act
+            } else {
+                win.shownPosition = Math.max(est, act > est ? act : est)
+            }
+        }
+    }
+
     Item {
         width: win.width / T.uiScale
         height: win.height / T.uiScale
@@ -211,7 +244,7 @@ PanelWindow {
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                     height: 5
                     readonly property real value: win.player && win.player.length > 0
-                        ? Math.max(0, Math.min(1, win.player.position / win.player.length)) : 0
+                        ? Math.max(0, Math.min(1, win.shownPosition / win.player.length)) : 0
 
                     OsuAnim { id: barHeightAnim; curve: E.outQuint; from: 5; to: 5 }
                     Rectangle {

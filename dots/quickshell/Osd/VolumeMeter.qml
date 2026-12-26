@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 import "../Theme/OsColors.js" as Os
 import "../Theme/Tokens.js" as T
 import "../Theme/OsEasing.js" as E
@@ -6,14 +7,14 @@ import "../Components"
 
 // osu.Game/Overlays/Volume/VolumeMeter.cs (+ MasterVolumeMeter.cs, MuteButton.cs)
 //   circle: Circle(CircleSize), background colours.Gray1 (#111111)
-//   ring: band 0.75..0.78 of the diameter (CircularProgress masked at 0.78 over a 0.75 cover circle),
-//     white, Progress = volume * 0.75, rotated 180 (starts at the bottom, clockwise); glow in meterColour
-//   value: OsuFont.Numeric size 0.16 * CircleSize, centred; "MAX" at >= 0.995 (with meterColour glow)
+//   ring: band 0.75..0.78 of the diameter (white, Progress = volume * 0.75 -> 270 deg at 100%),
+//     rotated 180: starts at the bottom, goes clockwise; glow in meterColour behind it
+//   value: OsuFont.Numeric size 0.16 * CircleSize, centred; "MAX" at >= 0.995
 //   DisplayVolume animates 400 OutQuint
-//   selected: ScaleTo(1.04, 500, OutExpo) + selectedGlowContainer (Glow meterColour.Opacity(0.1), Radius 10) 500 OutExpo
-//   label: 120x20 auto width, CornerRadius 10, Gray1, Margin.Left = CircleSize + 10, bold uppercase, padding 32
+//   selected: ScaleTo(1.04, 500, OutExpo) + selectedGlowContainer (Glow meterColour.Opacity(0.1), Radius 10)
+//   label: 20 high, CornerRadius 10, Gray1, Margin.Left = CircleSize + 10, bold uppercase, padding 32
 //   MasterVolumeMeter adds MuteButton: 30x30, radius 15, bg Gray1, border 3 (Gray1 -> PinkLight on hover,
-//     500 OutQuint), icon 16 (muted: 12 + Margin.Right 2), at X = CircleSize/2, Y = CircleSize * 0.23
+//     500 OutQuint), icon 16 (muted 12), at X = CircleSize/2, Y = CircleSize * 0.23
 Item {
     id: root
 
@@ -29,9 +30,7 @@ Item {
     readonly property real volume: node && node.audio ? Math.max(0, Math.min(1, node.audio.volume)) : 0
     readonly property bool muted: node && node.audio ? node.audio.muted : false
     readonly property real volumeDisplay: volAnim.value
-    property real paintSel: selGlow.value
-    onPaintSelChanged: cv.requestPaint()
-    onVolumeDisplayChanged: cv.requestPaint()
+    readonly property real rad: circleSize / 2
 
     width: circleSize + 10 + labelPill.width
     height: circleSize
@@ -52,7 +51,6 @@ Item {
         volAnim.jump(volume)
         selScale.jump(selected ? 1.04 : 1)
         selGlow.jump(selected ? 1 : 0)
-        cv.requestPaint()
     }
 
     function rgba(c, a) {
@@ -96,38 +94,65 @@ Item {
         width: root.circleSize; height: root.circleSize
         scale: selScale.value
 
-        Canvas {
-            id: cv
+        Rectangle {
             anchors.fill: parent
-            onPaint: {
-                var ctx = getContext("2d")
-                ctx.reset()
-                var D = width, R = D / 2
-                if (root.paintSel > 0.001) {
-                    ctx.save()
-                    ctx.shadowColor = root.rgba(root.meterColour, 0.55 * root.paintSel)
-                    ctx.shadowBlur = 18
-                    ctx.fillStyle = "#111111"
-                    ctx.beginPath(); ctx.arc(R, R, R - 0.5, 0, Math.PI * 2); ctx.fill()
-                    ctx.restore()
-                }
-                ctx.fillStyle = "#111111"           // colours.Gray1
-                ctx.beginPath(); ctx.arc(R, R, R, 0, Math.PI * 2); ctx.fill()
+            radius: width / 2
+            color: "#111111"            // colours.Gray1
+        }
 
-                var ringR = 0.765 * R
-                var lw = 0.03 * R
-                var a0 = Math.PI / 2                 // Rotation 180: the arc starts at the bottom
-                var a1 = a0 + root.volumeDisplay * 0.75 * Math.PI * 2
-                ctx.lineWidth = lw
-                ctx.lineCap = "butt"
-                ctx.save()
-                ctx.strokeStyle = root.rgba(root.meterColour, 0.9)
-                ctx.shadowColor = String(root.meterColour)
-                ctx.shadowBlur = 6
-                ctx.beginPath(); ctx.arc(R, R, ringR, a0, a1, false); ctx.stroke()
-                ctx.restore()
-                ctx.strokeStyle = "#ffffff"
-                ctx.beginPath(); ctx.arc(R, R, ringR, a0, a1, false); ctx.stroke()
+        // selected glow (EdgeEffect Glow, meterColour.Opacity(0.1), Radius 10)
+        Shape {
+            anchors.fill: parent
+            visible: selGlow.value > 0.001
+            ShapePath {
+                strokeColor: root.rgba(root.meterColour, 0.10 * selGlow.value)
+                strokeWidth: 14
+                fillColor: "transparent"
+                PathAngleArc {
+                    centerX: root.rad; centerY: root.rad
+                    radiusX: root.rad - 10; radiusY: root.rad - 10
+                    startAngle: 0; sweepAngle: 359.9
+                }
+            }
+            ShapePath {
+                strokeColor: root.rgba(root.meterColour, 0.22 * selGlow.value)
+                strokeWidth: 6
+                fillColor: "transparent"
+                PathAngleArc {
+                    centerX: root.rad; centerY: root.rad
+                    radiusX: root.rad - 10; radiusY: root.rad - 10
+                    startAngle: 0; sweepAngle: 359.9
+                }
+            }
+        }
+
+        // progress ring: band 0.75..0.78 of the diameter; starts at the bottom, clockwise
+        Shape {
+            anchors.fill: parent
+            // meterColour glow behind the white arc
+            ShapePath {
+                strokeColor: root.rgba(root.meterColour, 0.40)
+                strokeWidth: root.rad * 0.03 * 3.2
+                fillColor: "transparent"
+                capStyle: ShapePath.FlatCap
+                PathAngleArc {
+                    centerX: root.rad; centerY: root.rad
+                    radiusX: root.rad * 0.765; radiusY: root.rad * 0.765
+                    startAngle: 90
+                    sweepAngle: root.volumeDisplay * 270
+                }
+            }
+            ShapePath {
+                strokeColor: "#ffffff"
+                strokeWidth: root.rad * 0.03
+                fillColor: "transparent"
+                capStyle: ShapePath.FlatCap
+                PathAngleArc {
+                    centerX: root.rad; centerY: root.rad
+                    radiusX: root.rad * 0.765; radiusY: root.rad * 0.765
+                    startAngle: 90
+                    sweepAngle: root.volumeDisplay * 270
+                }
             }
         }
 

@@ -38,13 +38,13 @@ QtObject {
     function addNote(n) {
         n.tracked = true
         var e = { n: n, summary: n.summary || "", body: n.body || "", appName: n.appName || "", read: false, important: n.urgency === 2 }
-        if (notificationsOpen) notes = [e].concat(notes)
-        else toasts = [e].concat(toasts)
+        if (notificationsOpen) notes = notes.concat([e])
+        else toasts = toasts.concat([e])       // NotificationOverlay.Post / ToastTray.Post: inserted at the end
         recount()
     }
     function flushToasts() {          // NotificationOverlay.PopIn -> toastTray.FlushAllToasts(true)
         if (toasts.length === 0) return
-        notes = toasts.concat(notes)
+        notes = notes.concat(toasts)
         toasts = []
         recount()
     }
@@ -52,7 +52,7 @@ QtObject {
         var nt = []
         for (var i = 0; i < toasts.length; i++) if (toasts[i] !== e) nt.push(toasts[i])
         toasts = nt
-        notes = [e].concat(notes)
+        notes = notes.concat([e])
         recount()
     }
     function markAllRead() {          // NotificationOverlay.PopOut -> markAllRead()
@@ -80,6 +80,12 @@ QtObject {
     // ---- volume adjustment (VolumeMeter.adjust / ToolbarMusicButton.OnScroll) --
     //   delta *= accelerationModifier (x1.8 per scroll, max 5, resets after 150 ms)
     //   Volume += sign(delta) * max(precision 0.01, |delta * adjust_step 0.01|)
+    // VolumeOverlay.Show(): when hidden -> FocusMasterVolume()
+    function showVolumeOsd() {
+        if (!osdVisible) osdSelected = "master"
+        osdVisible = true
+        osdPingN++
+    }
     function adjustNodeVolume(node, notches) {
         if (!node || !node.audio || notches === 0) return
         volAccelReset.restart()
@@ -87,16 +93,48 @@ QtObject {
         volAccelModifier = Math.min(5, volAccelModifier * 1.8)
         var cur = node.audio.volume
         var step = Math.max(0.01, Math.abs(delta * 0.01))
-        node.audio.volume = Math.max(0, Math.min(1, cur + (delta > 0 ? step : -step)))
+        var next = Math.max(0, Math.min(1, cur + (delta > 0 ? step : -step)))
+        node.audio.volume = next
+        // PwNodeBoundAudio::setVolumes is a silent no-op when the node's volume props were never
+        // loaded (device-backed sinks), so confirm the write and fall back to wpctl if it didn't land.
+        volChecks = volChecks.concat([{ node: node, prev: cur, target: next }])
+        volCheckTimer.restart()
+    }
+    property var volChecks: []
+    property Timer volCheckTimer: Timer {
+        interval: 180
+        onTriggered: {
+            var list = st.volChecks
+            st.volChecks = []
+            for (var i = 0; i < list.length; i++) {
+                var c = list[i]
+                var now = c.node && c.node.audio ? c.node.audio.volume : c.prev
+                if (Math.abs(now - c.prev) < 0.0005 && Math.abs(c.target - c.prev) > 0.0005) {
+                    var delta = c.target - c.prev
+                    var id = (Pipewire.defaultAudioSink && Pipewire.defaultAudioSink.id === c.node.id)
+                        ? "@DEFAULT_AUDIO_SINK@" : ("" + c.node.id)
+                    var pct = Math.max(1, Math.round(Math.abs(delta) * 100))
+                    Quickshell.execDetached(["wpctl", "set-volume", id, pct + "%" + (delta > 0 ? "+" : "-")])
+                }
+            }
+        }
     }
     // ToolbarMusicButton.focusForAdjustment(): FocusMasterVolume() + expandVolumeBarTemporarily()
     function adjustMasterVolume(notches) {
         var sink = Pipewire.defaultAudioSink
         if (!sink || !sink.audio) return
         adjustNodeVolume(sink, notches)
-        if (!osdVisible) osdSelected = "master"
-        osdVisible = true
-        osdPingN++
+        showVolumeOsd()
+    }
+    // the default sink is always tracked so its volume/muted props are available to write as well
+    property PwObjectTracker sinkTracker: PwObjectTracker {
+        objects: { var a = []; if (Pipewire.defaultAudioSink) a.push(Pipewire.defaultAudioSink); return a }
+    }
+    // the OSD also appears when the volume is changed from outside (volume keys, wpctl, other apps)
+    property Connections sinkAudio: Connections {
+        target: Pipewire.defaultAudioSink ? Pipewire.defaultAudioSink.audio : null
+        function onVolumeChanged() { st.showVolumeOsd() }
+        function onMutedChanged() { st.showVolumeOsd() }
     }
 
     // ---- paths --------------------------------------------------------------

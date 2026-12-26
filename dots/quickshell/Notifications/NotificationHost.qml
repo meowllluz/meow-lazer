@@ -54,6 +54,7 @@ PanelWindow {
             width: item.width
             st: item.st
             entry: item.entry
+            draggable: true
         }
 
         Timer {

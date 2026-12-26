@@ -62,14 +62,28 @@ PanelWindow {
         height: T.barHeight
         transform: Scale { origin.x: 0; origin.y: 0; xScale: T.uiScale; yScale: T.uiScale }
 
-        // HoverInterceptor (Toolbar.cs): hover received only when no button consumed it;
-        // shows the toolbar background gradient (BarGradient.qml) in its own window.
-        MouseArea {
-            anchors.fill: parent
-            hoverEnabled: true
-            acceptedButtons: Qt.NoButton
-            onEntered: if (bar.st) bar.st.barHovered = true
-            onExited: if (bar.st) bar.st.barHovered = false
+        // Toolbar hover: the barrier gradient (BarGradient.qml) shows while the pointer is anywhere
+        // over the toolbar. HoverHandler is used instead of a MouseArea: child MouseAreas with
+        // hoverEnabled would take over the hover and hide the gradient when touching a button.
+        HoverHandler {
+            id: barHover
+            onHoveredChanged: if (bar.st) bar.st.barHovered = barHover.hovered
+        }
+
+        // Scroll over the music toolbar button adjusts the master volume (ToolbarMusicButton.OnScroll);
+        // it has to work anywhere over the whole button, not just on the 3 px volume strip.
+        WheelHandler {
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onWheel: function (event) {
+                if (event.angleDelta.y === 0) return
+                var p = event.point.position
+                var lp = musicButton.mapFromItem(screen, p.x, p.y)
+                if (lp.x < 0 || lp.y < 0 || lp.x > musicButton.width || lp.y > musicButton.height) return
+                if (bar.st) bar.st.adjustMasterVolume(event.angleDelta.y / 120)
+                expandAnim.run(6, 500, E.outQuint)
+                expandTimer.restart()
+                event.accepted = true
+            }
         }
 
         // ---- left buttons: 56 + 56 -----------------------------------------
@@ -202,6 +216,7 @@ PanelWindow {
             //   icon 20 + volumeDisplay 3x20 with Margin left 7.5 right 2.5;
             //   volumeDisplay fill height = global volume (ToolbarMusicButton.cs).
             ToolbarButton {
+                id: musicButton
                 st: bar.st
                 width: 10 + 20 + 7.5 + 3 + 2.5 + 10
                 tooltipRight: true
@@ -248,18 +263,6 @@ PanelWindow {
                     }
                     Component.onCompleted: fillAnim.jump(vol)
 
-                    // ToolbarMusicButton.OnScroll: adjust the master volume, focus it and
-                    // expand the volume bar for a second.
-                    WheelHandler {
-                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                        onWheel: function (event) {
-                            if (event.angleDelta.y === 0) return
-                            if (bar.st) bar.st.adjustMasterVolume(event.angleDelta.y / 120)
-                            expandAnim.run(6, 500, E.outQuint)
-                            expandTimer.restart()
-                            event.accepted = true
-                        }
-                    }
                 }
             }
 

@@ -20,11 +20,23 @@ Item {
     property var st: null
     property var entry: null
     property bool animateIn: entry ? entry.fresh === true : false
+    // DragContainer.OnDragStart: dragging is only for notifications in the toast tray
+    property bool draggable: false
+    property real dragOffset: 0
+    property bool springing: false
+    readonly property real dragX: springing ? back.value : dragOffset
+    property bool suppressClick: false
 
     readonly property bool read: entry ? entry.read : false
 
     width: parent ? parent.width : 280
     height: Math.max(60, body.implicitHeight + 20)
+    // MainContent.AutoSizeDuration 400, OutQuint
+    Behavior on height { NumberAnimation { duration: 400; easing.type: Easing.OutQuint } }
+    // DragContainer: rubber band offset + Rotation = Math.Min(0, X * 0.1f)
+    transform: Translate { x: root.dragX }
+    rotation: Math.min(0, root.dragX * 0.1)
+    OsuAnim { id: back; curve: E.outElastic; from: 0; to: 0 }
 
     signal closed()
 
@@ -153,7 +165,44 @@ Item {
             id: cardMouse
             anchors.fill: parent
             hoverEnabled: true
-            onClicked: root.triggerClose()
+            property real downPX: 0
+
+            onPressed: function (mouse) {
+                root.suppressClick = false
+                if (!root.draggable) return
+                var p = root.mapToItem(root.parent, mouse.x, mouse.y)
+                downPX = p.x - root.dragX
+            }
+            onPositionChanged: function (mouse) {
+                if (!root.draggable || !pressed) return
+                var p = root.mapToItem(root.parent, mouse.x, mouse.y)
+                var change = p.x - downPX
+                // Diminish the drag distance to simulate a "rubber band" feeling
+                var len = Math.abs(change)
+                if (len > 0) change = Math.sign(change) * Math.pow(len, 0.8)
+                if (Math.abs(change) > 1) root.suppressClick = true
+                root.springing = false
+                root.dragOffset = change
+            }
+            onReleased: function (mouse) {
+                if (!root.draggable) return
+                if (root.dragX > 30) {
+                    // dragged far enough to the right -> forward into the overlay list
+                    if (root.st && root.entry) root.st.forwardToast(root.entry)
+                } else if (root.dragX < -100) {
+                    // fling left -> dismiss
+                    root.triggerClose()
+                } else if (root.dragX !== 0) {
+                    // ResetPosition: MoveTo(0, 800, OutElastic)
+                    root.springing = true
+                    back.jump(root.dragX)
+                    back.run(0, 800, E.outElastic)
+                }
+            }
+            onClicked: {
+                if (root.suppressClick) { root.suppressClick = false; return }
+                root.triggerClose()
+            }
         }
     }
 
@@ -173,7 +222,7 @@ Item {
     }
 
     Connections {
-        target: root.entry ? root.entry.n : null
+        target: root.entry && root.entry.n !== undefined ? root.entry.n : null
         function onClosed() {
             if (root.entry && root.st) root.st.dropNote(root.entry)
         }

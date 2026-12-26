@@ -63,6 +63,5 @@ function a(col, alpha) {
 // OsuColour.cs — VolumeOverlay meters
 var pinkDarker = "#bb1177";   // MasterVolumeMeter -> PinkDarker
 var blueDarker = "#2299bb";   // Music/Effect/HitsoundVolume -> BlueDarker
-var pinkLight  = "#ff66ab";   // MuteButton hover border (PinkLight)
 var gray1      = "#111111";   // colours.Gray1 (meter background, label pill, mute button)
 var green = "#88b300";        // OsuColour.Green (SimpleNotification light)
