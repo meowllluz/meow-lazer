@@ -10,12 +10,12 @@ easing curves are taken from `ppy/osu` and `ppy/osu-framework` sources). Part of
 
 | part | file | notes |
 |---|---|---|
-| top bar | `Bar/Bar.qml`, `Components/ToolbarButton.qml` | Meow Linux design (`Theme/Meow.js`, from `DESIGN.md`): ink strip `#14110F` with a hairline bottom border, muted icons that turn pink on hover/active, sticky pink glow on the opened overlay. Left: settings + home (opens launcher) + 4 workspace tabs (active accent + 18×3 accent pill). Right: 5 quick actions (terminal, files, browser, region screenshot, lock), music button with volume bar (scroll = volume), user + avatar tile, analog+digital clock, bell with unread badge |
+| top bar | `Bar/Bar.qml`, `Bar/SystemStats.qml`, `Components/ToolbarButton.qml` | Meow Linux design (`Theme/Meow.js`, from `DESIGN.md`): ink strip `#14110F` with a hairline bottom border, muted icons that turn pink on hover/active, sticky pink glow on the opened overlay. Left: settings + home (opens launcher) + numbered workspaces from Hyprland (active = accent + 16×2 underline). Right: system counters strip (ram | cpu | gpu temp | vram | battery on laptops), music button with volume bar (scroll = volume), user + avatar tile, analog+digital clock, bell with unread badge |
 | settings drawer | `Drawers/SettingsDrawer.qml` | slides from the left: 600 ms OutQuint slide + 300 ms OutQuint fade (SettingsPanel.cs), sidebar 170 + content 400, OverlayColourProvider(Purple) colours; content is a stub |
 | notifications | `Notifications/NotificationHost.qml`, `NotificationCard.qml` | toast tray top-right: 2500 ms / 12000 ms important, hover pauses, drag with rubber band (right = into the list, left = dismiss), click = dismiss; entries carry stable ids so append/forward/dismiss actually remove the right card |
 | control center | `Drawers/ControlCenter.qml` | footer of the notifications drawer, 4 tiles (2×2, surface plates + hairline borders, accent border + glow on hover): **power** (expands to lock / power off / sleep / reboot), **power mode** (cycles power-profiles-daemon profiles), **network** (wi-fi toggle + NetworkManager scan list via nmcli, password prompt, bluetooth toggle + paired devices via bluetoothctl), **quick** (glyph from `settings.json` → `quickGlyph`, bounces on click) |
 | volume OSD | `Osd/Osd.qml`, `Osd/VolumeMeter.qml` | left full-height ink gradient; master meter 140 (label `master`, pink accent) + one 100 px meter per app playing sound (`media.class == Stream/Output/Audio`, warm paper colour) — every pipewire node is tracked so the properties load; ring via `QtQuick.Shapes` (bottom start, clockwise, 270° at 100%), `MAX` at ≥99.5%, hairline mute button; hover/selected = scale 1.04 + blurred glow halo (pink for master, paper for apps); wheel/drag adjusts (accel ×1.8, max ×5); shows on any volume change (volume keys / wpctl), hides 1 s later; `wpctl` fallback when the quickshell write silently fails |
-| launcher | `Launcher/Launcher.qml` | bottom-attached line-art drawer (760 wide, 470 tall, rounded top corners 28, slides up from below 460 ms ease-emph, bottom corners sunk under the screen edge); every row on its own plate (surface + hairline border), selected row = accent border + pink glow, 54 px rows, 24 px icons, 17 px names; search field at the BOTTOM, always outlined in accent; `↑ ↓ enter esc` |
+| launcher | `Launcher/Launcher.qml` | compact bottom-attached line-art drawer (620 wide), two modes on Tab: **apps** (rows on hairline plates, selected = accent border, bottom strip `> search` with hairline underline) and **wallpapers** (preview, ← → arrows / buttons, Enter applies; all monitors or this screen) |
 | now playing | `Player/NowPlaying.qml` | NowPlayingOverlay.cs: 400×130 panel, cover background, MPRIS title/artist, shuffle/prev/play/next/menu, yellow progress bar (hover 5→10 px), 500 ms OutQuint fade + OutElasticHalf zoom |
 | bar gradient | `Bar/BarGradient.qml` | 80 px (×scale) dark-to-transparent gradient below the bar on hover, 2500 ms OutQuint in / 200 out, click-through (`mask: Region {}`) |
 | triangles | `Components/TrianglesBackground.qml` | animated Triangles.cs port behind the ruleset tabs |
@@ -24,6 +24,9 @@ easing curves are taken from `ppy/osu` and `ppy/osu-framework` sources). Part of
 | control center | `Drawers/ControlCenter.qml` | footer of the notifications drawer, 4 tiles (2×2, surface plates + hairline borders, accent border + glow on hover): **power** (expands to lock / power off / sleep / reboot), **power mode** (cycles power-profiles-daemon profiles), **network** (wi-fi toggle + NetworkManager scan list via nmcli, password prompt, bluetooth toggle + paired devices via bluetoothctl), **quick** (glyph from `settings.json` → `quickGlyph`, bounces on click) |
 | theme | `State/State.qml`, `theme/templates/` | matugen pipeline: wallpaper → `Theme/Palette.js` + app themes |
 | animation | `Theme/OsEasing.js`, `Components/OsuAnim.qml` | exact osu easing curves, `*.run(value, ms, easing)` like `ScaleTo()` |
+| wallpaper | `Wallpaper/Wallpaper.qml`, `scripts/hypr-cursor.py` | background-layer window per monitor: wallpaper image, osu `ParallaxContainer` math (amount 0.02, scale 1.02, `1 - 0.999^|rel|` saturation, 100 ms cursor smoothing), slides sideways when notifications / settings open (500 ms); cursor position polled from Hyprland's command socket by one helper process |
+| settings | `Drawers/SettingsDrawer.qml` | left panel, sidebar appearance / system / shell / theme: wallpaper and avatar grids (files from ~/Pictures), parallax and all-monitors toggles, brightness slider, embedded control center, clock seconds / stats strip / toast time / quick tile glyph, matugen template toggles + apply |
+| brightness | `SunDim.qml`, `Osd/BrightnessMeter.qml` | software dim veil on the top layer (no backlight device on a desktop) + ring OSD like the volume meters; IPC `brightnessUp` / `brightnessDown` |
 | design tokens | `Theme/Meow.js` | `DESIGN.md` palette (bg/surface/surface-2/border/text/muted/accent/accent-fill), Google Sans + Google Sans Code, radii 28/16/12/8, cubic-bezier easings (std/emph/spring/in) |
 
 ## Requirements
@@ -31,7 +34,7 @@ easing curves are taken from `ppy/osu` and `ppy/osu-framework` sources). Part of
 - `quickshell` (extra), `matugen` (extra)
 - `Symbols Nerd Font` for icons, `Google Sans` + `Google Sans Code` fonts (site typography)
 - `power-profiles-daemon` (power mode tile), `networkmanager` (`nmcli`), `bluez` (`bluetoothctl`)
-- `grim` + `slurp` (screenshot quick action), `kitty` (terminal/files quick actions), `firefox`
+- `python3` (bar counters and Hyprland cursor helper)
 - `Hyprland` optional: workspace buttons appear when `Hyprland` is connected
 
 ## Run
