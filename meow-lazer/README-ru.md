@@ -5,6 +5,11 @@
 и control center, настройки, OSD, локскрин, слой обоев с виджетами (часы, визуализатор cava) и меню
 сессии.
 
+Внешность — своя, лайн-арт из `DESIGN.md`. Анимации и часть идей (кривые плавности, движение
+тулбара, панелей, OSD и параллакс обоев) взяты из исходников
+[osu!lazer](https://github.com/ppy/osu) и osu-framework; шелл не является его портом или
+перерисовкой.
+
 *by AI agent*
 
 ## Зависимости
@@ -72,7 +77,7 @@ Hermes Desktop — `~/.hermes/skins/meow.yaml`.
 | настройки | `Drawers/SettingsDrawer.qml`, `Components/FilePicker.qml`, `Components/NetSettings.qml` | узкая панель слева, разделы appearance / system / shell / theme, сворачиваемые группы, файл-пикер для аватара и папки обоев, полные менеджеры wi-fi/bluetooth, команды для кнопок питания, вид лаунчера, виджеты рабочего стола (часы + визуализатор, лок), горячие углы, слой бара, префикс имени, уведомления, тумблер matugen-темы + схема + шаблоны |
 | OSD | `Osd/Osd.qml`, `Osd/VolumeMeter.qml`, `Osd/BrightnessMeter.qml`, `Osd/LayoutOsd.qml`, `Osd/SessionOsd.qml`, `Osd/LockScreen.qml`, `SunDim.qml` | громкость (мастер + потоки приложений, кольца, свечение на ховере, колесо/драг, реагирует на любое изменение громкости в pipewire), кольцо яркости, маленькая плашка раскладки под баром, большая плашка выхода, локскрин; программное затемнение, если нет аппаратной подсветки |
 | локскрин | `Osd/LockScreen.qml` | активные обои, размытые через MultiEffect (только GPU-эффект, файлы не пишутся), часы + дата, аватар, «SESSION LOCKED», поле пароля; проверка через PAM (`login`); окно на каждом мониторе |
-| обои | `Wallpaper/Wallpaper.qml`, `Wallpaper/DesktopClock.qml`, `Wallpaper/DesktopVisualizer.qml` | окно слоя Background на каждый монитор: osu-параллакс + сдвиг при открытии панелей, пауза при фуллскрин окне; новая обойка выезжает поверх старой со случайной стороны (тумблер); часы на столе (формат, шрифт, роль цвета, размер, X/Y слайдерами или мышкой); визуализатор cava (bars / dots / blocks, число столбиков, ширина, высота, цвет, физика «гравитация» + «подскакивание»); виджеты можно залочить |
+| обои | `Wallpaper/Wallpaper.qml`, `Wallpaper/DesktopClock.qml`, `Wallpaper/DesktopVisualizer.qml` | окно слоя Background на каждый монитор: лёгкий зум + параллакс за курсором, сдвиг при открытии панелей, пауза при фуллскрин окне; новая обойка выезжает поверх старой со случайной стороны (тумблер); часы на столе (формат, шрифт, роль цвета, размер, X/Y слайдерами или мышкой); визуализатор cava (bars / dots / blocks, число столбиков, ширина, высота, цвет, физика «гравитация» + «подскакивание»); виджеты можно залочить |
 | плеер | `Player/NowPlaying.qml` | карточка MPRIS: обложка, название/исполнитель, волнистый прогресс (клик — seek), кнопки |
 | тема | `Theme/MeowColors.qml`, `Theme/Meow.js`, `Theme/Palette.js`, `theme/templates/*` | все цвета шелла привязаны к синглтону `MeowColors`. Выкл: токены DESIGN.md. Вкл: material-роли из `Theme/Palette.js`, который matugen рендерит из обоев. В комплекте 40+ шаблонов matugen (`theme/templates/apps`, `theme/templates/websites`) |
 
@@ -116,7 +121,7 @@ Hermes Desktop — `~/.hermes/skins/meow.yaml`.
 | `randomWallpaper` | применить случайную обойку из папки |
 | `refreshWallpapers` | пересканировать папку обоев |
 | `setWallpaperDir <path>` | сменить папку обоев (`wallpaperDir`) |
-| `setWallpaperMotion <bool>` | параллакс osu-стиля вкл/выкл |
+| `setWallpaperMotion <bool>` | параллакс обоев (за курсором) вкл/выкл |
 | `setWallpaperAll <bool>` | применять обои на все мониторы |
 | `setWallAnim <bool>` | анимация выезда при смене обоев |
 | `applyTheme` | перезапустить matugen с текущими настройками (перезаписывает `Theme/Palette.js` и включённые шаблоны) |

@@ -5,6 +5,11 @@ A Quickshell desktop shell for Meow Linux: ink line-art look built on the `DESIG
 Top bar, launcher, notifications + control center, settings, OSDs, lock screen, wallpaper layer
 with desktop widgets (clock, cava visualizer) and a session menu.
 
+The look is Meow Linux's own (line-art from `DESIGN.md`). Animations and some of the ideas —
+easing curves, motion of the toolbar, panels, OSDs and the wallpaper parallax — are taken from the
+sources of [osu!lazer](https://github.com/ppy/osu) and osu-framework; the shell is not a port or a
+reskin of it.
+
 *by AI agent*
 
 ## Requirements
@@ -72,7 +77,7 @@ Config/settings live in `~/.config/meow-lazer/settings.json`, generated themes a
 | settings | `Drawers/SettingsDrawer.qml`, `Components/FilePicker.qml`, `Components/NetSettings.qml` | narrow left panel, sections appearance / system / shell / theme, collapsible groups, file picker for avatar and wallpaper folder, full wi-fi/bluetooth managers, power commands per action, launcher look, desktop widgets (clock + visualizer, lock), hot corners, bar layer, user prefix, notifications, matugen theme toggle + scheme + template toggles |
 | OSDs | `Osd/Osd.qml`, `Osd/VolumeMeter.qml`, `Osd/BrightnessMeter.qml`, `Osd/LayoutOsd.qml`, `Osd/SessionOsd.qml`, `Osd/LockScreen.qml`, `SunDim.qml` | volume (master + per-app streams, ring meters, hover glow, wheel/drag, reacts to any pipewire volume change), brightness ring, small layout plate under the bar, big log-out plate, lock screen; software dim veil when there is no hardware backlight |
 | lock screen | `Osd/LockScreen.qml` | active wallpaper blurred with a MultiEffect (pure GPU effect, no files written), clock + date, avatar, “SESSION LOCKED”, password field; PAM (`login`) check; one window per monitor |
-| wallpaper | `Wallpaper/Wallpaper.qml`, `Wallpaper/DesktopClock.qml`, `Wallpaper/DesktopVisualizer.qml` | one Background-layer window per monitor: osu-style parallax + slide when panels open, paused on fullscreen windows; new wallpaper slides in over the old from a random side (toggle); desktop clock (format, font, palette colour, size, X/Y by sliders or drag); cava visualizer (bars / dots / blocks, bar count, width, height, colour, gravity + bounce physics) — widgets can be locked |
+| wallpaper | `Wallpaper/Wallpaper.qml`, `Wallpaper/DesktopClock.qml`, `Wallpaper/DesktopVisualizer.qml` | one Background-layer window per monitor: slight zoom + parallax that follows the pointer, slides when panels open, paused while a fullscreen window is active; new wallpaper slides in over the old from a random side (toggle); desktop clock (format, font, palette colour, size, X/Y by sliders or drag); cava visualizer (bars / dots / blocks, bar count, width, height, colour, gravity + bounce physics) — widgets can be locked |
 | player | `Player/NowPlaying.qml` | MPRIS card: cover, title/artist, wavy material progress (click seeks), shuffle/prev/play/next |
 | theme | `Theme/MeowColors.qml`, `Theme/Meow.js`, `Theme/Palette.js`, `theme/templates/*` | every colour in the shell is bound to the `MeowColors` singleton. Off: DESIGN.md tokens. On: material roles parsed from `Theme/Palette.js`, which matugen renders from the wallpaper. 40+ matugen templates are bundled (see `theme/templates/apps`, `theme/templates/websites`) |
 
@@ -116,7 +121,7 @@ Config/settings live in `~/.config/meow-lazer/settings.json`, generated themes a
 | `randomWallpaper` | apply a random image from the wallpaper folder |
 | `refreshWallpapers` | re-scan the wallpaper folder |
 | `setWallpaperDir <path>` | change the wallpaper folder (settings `wallpaperDir`) |
-| `setWallpaperMotion <bool>` | osu-style parallax on/off |
+| `setWallpaperMotion <bool>` | wallpaper parallax (pointer-follow) on/off |
 | `setWallpaperAll <bool>` | apply wallpaper changes to all monitors |
 | `setWallAnim <bool>` | slide-in animation when the wallpaper changes |
 | `applyTheme` | re-run matugen with the current settings (writes `Theme/Palette.js` + enabled templates) |
