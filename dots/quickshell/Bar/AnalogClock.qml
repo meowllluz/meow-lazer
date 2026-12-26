@@ -2,6 +2,7 @@ import QtQuick
 import "../Theme/Meow.js" as M
 import "../Theme/OsEasing.js" as E
 import "../Components"
+import "../Theme"
 
 // osu.Game/Overlays/Toolbar/AnalogClockDisplay.cs
 //   Size = 22; ring: BorderThickness 2, white
@@ -55,7 +56,7 @@ Item {
         radius: width / 2
         color: "transparent"
         border.width: 2
-        border.color: M.text
+        border.color: MeowColors.text
     }
 
     // hour hand: LargeHand(0.34)
@@ -70,9 +71,9 @@ Item {
             width: root.width * 0.34
             height: 2.4
             radius: 1.2
-            color: M.text
+            color: MeowColors.text
             border.width: 0.7
-            border.color: M.bg
+            border.color: MeowColors.bg
         }
     }
     // minute hand: LargeHand(0.48)
@@ -87,9 +88,9 @@ Item {
             width: root.width * 0.48
             height: 2.4
             radius: 1.2
-            color: M.text
+            color: MeowColors.text
             border.width: 0.7
-            border.color: M.bg
+            border.color: MeowColors.bg
         }
     }
     // second hand: SecondHand (OriginPosition = (Height*2, Height/2))
@@ -104,7 +105,7 @@ Item {
             width: root.width * 0.66
             height: 2.4 * 0.7
             radius: height / 2
-            color: M.accent
+            color: MeowColors.accent
         }
     }
     // CentreCircle
@@ -113,13 +114,13 @@ Item {
         width: 2.4
         height: 2.4
         radius: 1.2
-        color: M.text
+        color: MeowColors.text
     }
     Rectangle {
         anchors.centerIn: parent
         width: 2.4 * 0.7
         height: 2.4 * 0.7
         radius: width / 2
-        color: M.accent
+        color: MeowColors.accent
     }
 }

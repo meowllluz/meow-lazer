@@ -7,6 +7,7 @@ import "../Theme/Tokens.js" as T
 import "../Theme/Meow.js" as M
 import "../Theme/OsEasing.js" as E
 import "../Components"
+import "../Theme"
 
 // Control center - the footer of the notifications drawer (Meow Linux design: flat plates,
 // hairline borders, mono labels, pink accent + soft glow on hover like .req-card:hover).
@@ -183,6 +184,7 @@ Item {
         }
         cc.pendingSsid = n.ssid
         pskInput.text = ""
+        if (cc.st) cc.st.textFocus = true
         Qt.callLater(function () { pskInput.forceActiveFocus() })
     }
     function submitPsk() {
@@ -190,6 +192,7 @@ Item {
         var psk = pskInput.text
         cc.pendingSsid = ""
         pskInput.text = ""
+        if (cc.st) cc.st.textFocus = false
         if (ssid !== "") pAct.runCmd("nmcli device wifi connect " + cc.quote(ssid) + " password " + cc.quote(psk), function () {})
     }
     function clickBtDevice(d) {
@@ -220,16 +223,16 @@ Item {
         powerAnim.run(panel === "power" ? 1 : 0, panel === "power" ? 320 : 240, M.easeEmph)
         netAnim.run(panel === "net" ? 1 : 0, panel === "net" ? 380 : 240, M.easeEmph)
         if (panel === "net") refreshAll()
-        else pendingSsid = ""
+        else { pendingSsid = ""; if (st) st.textFocus = false }
     }
 
     // ---- rows & tiles ------------------------------------------------------------------------
     component CcPlate: Rectangle {
         property bool hot: false
         radius: M.radiusS
-        color: hot ? M.surface2 : M.surface
+        color: hot ? MeowColors.surface2 : MeowColors.surface
         border.width: 1
-        border.color: hot ? Qt.rgba(1, 0.42, 0.58, 0.8) : M.border
+        border.color: hot ? Qt.rgba(MeowColors.accent.r, MeowColors.accent.g, MeowColors.accent.b, 0.85) : MeowColors.border
         Behavior on color { ColorAnimation { duration: 180 } }
         Behavior on border.color { ColorAnimation { duration: 200 } }
     }
@@ -251,7 +254,7 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius: M.radiusS
-            color: M.accentFill
+            color: MeowColors.accentFill
             opacity: 0.28 * (rowHover.hovered ? 1 : 0)
             visible: opacity > 0.002
             layer.enabled: true
@@ -263,7 +266,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             visible: row.glyph !== ""
             text: row.glyph
-            color: row.accent ? M.accent : M.muted
+            color: row.accent ? MeowColors.accent : MeowColors.muted
             font.family: T.iconFamily
             font.pixelSize: 14
         }
@@ -273,7 +276,7 @@ Item {
             width: parent.width - x - (valueText.text !== "" ? valueText.implicitWidth + 24 : 12)
             text: row.label
             elide: Text.ElideRight
-            color: row.accent ? M.accent : M.text
+            color: row.accent ? MeowColors.accent : MeowColors.text
             font.family: M.fontSans
             font.pixelSize: 14
         }
@@ -283,12 +286,40 @@ Item {
             anchors.rightMargin: 12
             anchors.verticalCenter: parent.verticalCenter
             text: row.value
-            color: M.muted
+            color: MeowColors.muted
             font.family: M.fontMono
             font.pixelSize: 11
         }
         HoverHandler { id: rowHover; cursorShape: Qt.PointingHandCursor }
         MouseArea { anchors.fill: parent; onClicked: row.clicked() }
+    }
+
+    component CcChip: Rectangle {
+        id: chip
+        property string label: ""
+        signal clicked()
+        width: chipText.implicitWidth + 20
+        height: 26
+        radius: M.radiusXs
+        color: chipMa.containsMouse ? MeowColors.surface2 : MeowColors.surface
+        border.width: 1
+        border.color: chipMa.containsMouse ? MeowColors.accent : MeowColors.border
+        Behavior on border.color { ColorAnimation { duration: 140 } }
+        Text {
+            id: chipText
+            anchors.centerIn: parent
+            text: chip.label
+            color: chipMa.containsMouse ? MeowColors.accent : MeowColors.text
+            font.family: M.fontMono
+            font.pixelSize: 10
+        }
+        MouseArea {
+            id: chipMa
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: chip.clicked()
+        }
     }
 
     component CcSwitch: Item {
@@ -300,15 +331,15 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius: 10
-            color: sw.on ? M.accentFill : M.surface2
+            color: sw.on ? MeowColors.accentFill : MeowColors.surface2
             border.width: 1
-            border.color: sw.on ? M.accentFill : M.border
+            border.color: sw.on ? MeowColors.accentFill : MeowColors.border
             Behavior on color { ColorAnimation { duration: 180 } }
             Rectangle {
                 y: 3
                 width: 14; height: 14
                 radius: 7
-                color: sw.on ? M.onFill : M.muted
+                color: sw.on ? MeowColors.onFill : MeowColors.muted
                 x: sw.on ? parent.width - 17 : 3
                 Behavior on x { NumberAnimation { duration: 200; easing.type: Easing.OutBack } }
             }
@@ -336,7 +367,7 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius: M.radiusM
-            color: M.accentFill
+            color: MeowColors.accentFill
             opacity: (tileHover.hovered || tile.expanded ? 1 : 0) * 0.30
             visible: opacity > 0.002
             layer.enabled: true
@@ -355,27 +386,19 @@ Item {
                 y: 12
                 visible: !(tile.avatarPath !== "")
                 text: tile.glyph
-                color: tile.lit || tile.expanded ? M.accent : M.text
+                color: tile.lit || tile.expanded ? MeowColors.accent : MeowColors.text
                 font.family: T.iconFamily
                 font.pixelSize: 18
             }
-            Rectangle {
+            RoundImage {
                 x: 14
                 y: 10
                 visible: tile.avatarPath !== ""
                 width: 24
                 height: 24
-                radius: M.radiusXs
-                border.width: 1
-                border.color: tile.lit || tile.expanded ? M.accent : M.border
-                clip: true
-                Image {
-                    anchors.fill: parent
-                    source: tile.avatarPath !== "" ? "file://" + tile.avatarPath : ""
-                    sourceSize: Qt.size(48, 48)
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                }
+                corner: 12
+                src: tile.avatarPath !== "" ? "file://" + tile.avatarPath : ""
+                sourceSize: 48
             }
             Text {
                 x: 14
@@ -383,7 +406,7 @@ Item {
                 anchors.bottomMargin: 12
                 width: parent.width - 28
                 text: tile.label
-                color: M.muted
+                color: MeowColors.muted
                 font.family: M.fontMono
                 font.pixelSize: 10
                 elide: Text.ElideRight
@@ -393,7 +416,7 @@ Item {
                 anchors.rightMargin: 14
                 y: 12
                 text: tile.value
-                color: tile.lit || tile.expanded ? M.accent : M.muted
+                color: tile.lit || tile.expanded ? MeowColors.accent : MeowColors.muted
                 font.family: M.fontMono
                 font.pixelSize: 10
             }
@@ -430,7 +453,7 @@ Item {
         Text {
             x: 2
             text: "control center"
-            color: M.muted
+            color: MeowColors.muted
             font.family: M.fontMono
             font.pixelSize: 11
             font.letterSpacing: 1.2
@@ -480,14 +503,14 @@ Item {
                         Text {
                             x: 12; anchors.verticalCenter: parent.verticalCenter
                             text: "\uf1eb"
-                            color: cc.wifiOn ? M.accent : M.muted
+                            color: cc.wifiOn ? MeowColors.accent : MeowColors.muted
                             font.family: T.iconFamily
                             font.pixelSize: 14
                         }
                         Text {
                             x: 36; anchors.verticalCenter: parent.verticalCenter
                             text: "wi-fi"
-                            color: M.text
+                            color: MeowColors.text
                             font.family: M.fontSans
                             font.pixelSize: 14
                         }
@@ -509,7 +532,7 @@ Item {
                             x: 12
                             anchors.verticalCenter: parent.verticalCenter
                             width: parent.width - 24
-                            color: M.text
+                            color: MeowColors.text
                             font.family: M.fontMono
                             font.pixelSize: 13
                             echoMode: TextInput.Password
@@ -518,7 +541,7 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                                 visible: pskInput.text === ""
                                 text: "password · " + cc.pendingSsid + " ↵"
-                                color: M.muted
+                                color: MeowColors.muted
                                 font.family: M.fontMono
                                 font.pixelSize: 12
                             }
@@ -543,7 +566,7 @@ Item {
                         visible: !cc.wifiOn || cc.wifiNets.length === 0
                         x: 2
                         text: cc.wifiOn ? "no networks" : "wi-fi off"
-                        color: M.muted
+                        color: MeowColors.muted
                         font.family: M.fontMono
                         font.pixelSize: 11
                     }
@@ -555,14 +578,14 @@ Item {
                         Text {
                             x: 12; anchors.verticalCenter: parent.verticalCenter
                             text: "\uf294"
-                            color: cc.btOn ? M.accent : M.muted
+                            color: cc.btOn ? MeowColors.accent : MeowColors.muted
                             font.family: T.iconFamily
                             font.pixelSize: 14
                         }
                         Text {
                             x: 36; anchors.verticalCenter: parent.verticalCenter
                             text: "bluetooth"
-                            color: M.text
+                            color: MeowColors.text
                             font.family: M.fontSans
                             font.pixelSize: 14
                         }
@@ -588,7 +611,7 @@ Item {
                         visible: !cc.btOn || cc.btDevs.length === 0
                         x: 2
                         text: cc.btOn ? "no paired devices" : "bluetooth off"
-                        color: M.muted
+                        color: MeowColors.muted
                         font.family: M.fontMono
                         font.pixelSize: 11
                     }

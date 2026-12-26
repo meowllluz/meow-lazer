@@ -51,10 +51,21 @@ var easeSpring = bezier(0.34, 1.4, 0.64, 1)
 // --ease-in     roll / accelerated start
 var easeIn = bezier(0.62, 0, 0.9, 0.22)
 
-// "#rrggbb" + alpha (0..1) -> "#aarrggbb"
+// "#rrggbb" + alpha (0..1) -> "#aarrggbb". Accepts a hex string or a QML color object
+// (MeowColors.* are reactive color properties, so callers pass objects).
 function a(col, alpha) {
     var al = Math.round(Math.max(0, Math.min(1, alpha)) * 255)
     var h = al.toString(16)
     if (h.length < 2) h = "0" + h
-    return "#" + h + col.slice(1)
+    var hex
+    if (typeof col === "string") {
+        hex = col
+    } else {
+        function ch(v) {
+            var s = Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16)
+            return s.length < 2 ? "0" + s : s
+        }
+        hex = "#" + ch(col.r) + ch(col.g) + ch(col.b)
+    }
+    return "#" + h + hex.slice(1)
 }

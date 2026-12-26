@@ -1,5 +1,6 @@
 import QtQuick
 import "../Theme/Meow.js" as M
+import "../Theme"
 
 // Line-art slider: hairline track, accent fill, round knob. Drag or click the track.
 Item {
@@ -18,14 +19,14 @@ Item {
         x: 0
         width: parent.width
         height: 2
-        color: M.border
+        color: MeowColors.border
     }
     Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         x: 0
         width: Math.max(0, Math.min(parent.width, parent.width * sl.frac))
         height: 2
-        color: M.accent
+        color: MeowColors.accent
     }
     Rectangle {
         anchors.verticalCenter: parent.verticalCenter
@@ -33,9 +34,9 @@ Item {
         width: 12
         height: 12
         radius: 6
-        color: M.bg
+        color: MeowColors.bg
         border.width: 2
-        border.color: M.accent
+        border.color: MeowColors.accent
     }
     MouseArea {
         anchors.fill: parent

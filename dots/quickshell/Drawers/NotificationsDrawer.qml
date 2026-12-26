@@ -6,6 +6,7 @@ import "../Theme/Meow.js" as M
 import "../Theme/OsEasing.js" as E
 import "../Components"
 import "../Notifications"
+import "../Theme"
 
 // Right-hand overlay panel (320 wide, full height, slides in from the right edge):
 //   header "Notifications" is always visible (+ count, + "clear all" when there is something to clear)
@@ -26,7 +27,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "dots-notifications"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: st && st.textFocus ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     OsuAnim { id: slide; curve: M.easeEmph; from: 0; to: 0 }
     OsuAnim { id: fade; curve: M.easeStd; from: 0; to: 0 }
@@ -70,14 +71,18 @@ PanelWindow {
             x: root.width - 320 * slide.value
             width: 320
             height: root.height
-            color: M.bg
+            color: MeowColors.bg
             opacity: fade.value
+
+            // clicks anywhere on the panel body (labels, empty space, control center background)
+            // must not fall through to the dim mouse area behind it and close the drawer
+            MouseArea { anchors.fill: parent }
 
             Rectangle {
                 anchors.left: parent.left
                 width: 1
                 height: parent.height
-                color: M.border
+                color: MeowColors.border
             }
 
             // ---- header (always visible) ----
@@ -91,7 +96,7 @@ PanelWindow {
                 Text {
                     id: secTitle
                     text: "Notifications"
-                    color: M.text
+                    color: MeowColors.text
                     font.family: M.fontSans
                     font.pixelSize: 20
                     font.bold: true
@@ -101,7 +106,7 @@ PanelWindow {
                     x: secTitle.implicitWidth + 8
                     anchors.baseline: secTitle.baseline
                     text: win.st ? ("" + win.st.notes.length) : "0"
-                    color: M.accent
+                    color: MeowColors.accent
                     font.family: M.fontMono
                     font.pixelSize: 13
                     visible: win.st ? win.st.notes.length > 0 : false
@@ -112,7 +117,7 @@ PanelWindow {
                     anchors.baseline: secTitle.baseline
                     visible: win.st ? win.st.notes.length > 0 : false
                     text: "clear all"
-                    color: clearMouse.containsMouse ? M.accent : M.muted
+                    color: clearMouse.containsMouse ? MeowColors.accent : MeowColors.muted
                     font.family: M.fontMono
                     font.pixelSize: 11
                     MouseArea {
@@ -130,7 +135,7 @@ PanelWindow {
                 y: head.y + head.height
                 width: 280
                 height: 1
-                color: M.border
+                color: MeowColors.border
             }
 
             // ---- notes list ----
@@ -160,7 +165,7 @@ PanelWindow {
                         visible: !win.st || win.st.notes.length === 0
                         topPadding: 8
                         text: "nothing waiting"
-                        color: M.muted
+                        color: MeowColors.muted
                         font.family: M.fontMono
                         font.pixelSize: 11
                     }
@@ -198,7 +203,7 @@ PanelWindow {
                 x: 20
                 width: 280
                 height: 1
-                color: M.border
+                color: MeowColors.border
                 anchors.bottom: cc.top
                 anchors.bottomMargin: 12
             }

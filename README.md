@@ -25,8 +25,11 @@ easing curves are taken from `ppy/osu` and `ppy/osu-framework` sources). Part of
 | theme | `State/State.qml`, `theme/templates/` | matugen pipeline: wallpaper → `Theme/Palette.js` + app themes |
 | animation | `Theme/OsEasing.js`, `Components/OsuAnim.qml` | exact osu easing curves, `*.run(value, ms, easing)` like `ScaleTo()` |
 | wallpaper | `Wallpaper/Wallpaper.qml`, `scripts/hypr-cursor.py` | background-layer window per monitor: wallpaper image, osu `ParallaxContainer` math (amount 0.02, scale 1.02, `1 - 0.999^|rel|` saturation, 100 ms cursor smoothing), slides sideways when notifications / settings open (500 ms); cursor position polled from Hyprland's command socket by one helper process |
-| settings | `Drawers/SettingsDrawer.qml` | left panel, sidebar appearance / system / shell / theme: wallpaper and avatar grids (files from ~/Pictures), parallax and all-monitors toggles, brightness slider, embedded control center, clock seconds / stats strip / toast time / quick tile glyph, matugen template toggles + apply |
-| brightness | `SunDim.qml`, `Osd/BrightnessMeter.qml` | software dim veil on the top layer (no backlight device on a desktop) + ring OSD like the volume meters; IPC `brightnessUp` / `brightnessDown` |
+| settings | `Drawers/SettingsDrawer.qml`, `Components/FilePicker.qml` | narrow left panel (500) with collapsible animated groups: appearance (wallpaper grid + folder picker, avatar via file picker, parallax/all-monitors, brightness + backend), system (embedded control center), shell (clock seconds, stats strip, layout OSD, toast time, quick tile glyph, desktop clock), theme (palette scheme chips, auto-theme, 25 matugen templates with toggles, apply) |
+| brightness | `SunDim.qml`, `Osd/BrightnessMeter.qml` | backends: `ddcutil` (external monitors over DDC/CI), `brightnessctl` (laptop backlight), `dim` (software veil); auto-detect at start or pick one in settings; values are applied 180 ms after the last change; ring OSD; IPC `brightnessUp` / `brightnessDown` |
+| palette | `Theme/MeowColors.qml` | live shell palette: parses matugen's `Theme/Palette.js` and maps material roles onto the shell tokens (bg=surface, cards=surfaceContainerLow/High, borders=outlineVariant, text=onSurface, accent=primary); every colour in the shell is bound to it, so a wallpaper change recolours everything instantly; fallback = DESIGN.md tokens |
+| desktop clock | `Wallpaper/DesktopClock.qml` | text widget on the wallpaper (Bottom layer, input masked to the clock box): custom Qt date format (literal `\n` = new line), font, palette colour role, size, position by sliders or by dragging on the desktop |
+| OSD | `Osd/Osd.qml`, `Osd/VolumeMeter.qml`, `Osd/BrightnessMeter.qml` | volume (master + per-app), brightness (ring), keyboard layout plate (us/ru, from Hyprland `activelayout` via `scripts/hypr-events.py`) |
 | design tokens | `Theme/Meow.js` | `DESIGN.md` palette (bg/surface/surface-2/border/text/muted/accent/accent-fill), Google Sans + Google Sans Code, radii 28/16/12/8, cubic-bezier easings (std/emph/spring/in) |
 
 ## Requirements
@@ -34,7 +37,7 @@ easing curves are taken from `ppy/osu` and `ppy/osu-framework` sources). Part of
 - `quickshell` (extra), `matugen` (extra)
 - `Symbols Nerd Font` for icons, `Google Sans` + `Google Sans Code` fonts (site typography)
 - `power-profiles-daemon` (power mode tile), `networkmanager` (`nmcli`), `bluez` (`bluetoothctl`)
-- `python3` (bar counters and Hyprland cursor helper)
+- `python3` (bar counters, Hyprland cursor/event helpers), `brightnessctl` / `ddcutil` (brightness backends)
 - `Hyprland` optional: workspace buttons appear when `Hyprland` is connected
 
 ## Run

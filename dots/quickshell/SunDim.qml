@@ -20,7 +20,8 @@ PanelWindow {
     Rectangle {
         anchors.fill: parent
         color: "#000000"
-        opacity: dim.st ? Math.max(0, Math.min(0.78, (100 - dim.st.brightness) / 100 * 0.86)) : 0
+        readonly property bool active: dim.st ? dim.st.effectiveBrightnessBackend === "dim" : false
+        opacity: active ? Math.max(0, Math.min(0.78, (100 - dim.st.brightness) / 100 * 0.86)) : 0
         Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
     }
 }

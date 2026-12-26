@@ -6,6 +6,7 @@ import "../Theme/Meow.js" as M
 import "../Theme/Tokens.js" as T
 import "../Theme/OsEasing.js" as E
 import "../Components"
+import "../Theme"
 
 // Volume OSD - left edge of the screen, full height, auto width, Meow Linux design:
 //   backdrop: 300 px wide gradient of the ink colour, transparent to the right
@@ -24,8 +25,10 @@ PanelWindow {
     anchors { left: true; top: true; bottom: true }
     // AutoSize X: the window fits the widest meter label (never narrower than the 300 px background box)
     readonly property bool brightnessMode: st ? st.osdKind === "brightness" : false
-    readonly property real contentWidth: brightnessMode
-        ? 14 + brightMeter.width + 16 : 14 + col.implicitWidth + 16
+    readonly property bool layoutMode: st ? st.osdKind === "layout" : false
+    readonly property real contentWidth: layoutMode
+        ? 24 + layoutPlate.width + 24
+        : (brightnessMode ? 14 + brightMeter.width + 16 : 14 + col.implicitWidth + 16)
     implicitWidth: Math.round(Math.max(300, contentWidth) * T.uiScale)
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
@@ -111,6 +114,39 @@ PanelWindow {
             }
         }
 
+        Rectangle {
+            id: layoutPlate
+            visible: osd.layoutMode
+            x: 24
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.max(132, layoutText.implicitWidth + 56)
+            height: 132
+            radius: M.radiusM
+            color: MeowColors.surface
+            border.width: 1
+            border.color: MeowColors.border
+            Text {
+                id: layoutText
+                anchors.centerIn: parent
+                anchors.verticalCenterOffset: -8
+                text: osd.st ? osd.st.layoutLabel : ""
+                color: MeowColors.text
+                font.family: T.defaultFont
+                font.pixelSize: 52
+                font.bold: true
+            }
+            Text {
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 14
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: "layout"
+                color: MeowColors.muted
+                font.family: M.fontMono
+                font.pixelSize: 11
+                font.letterSpacing: 1.2
+            }
+        }
+
         BrightnessMeter {
             id: brightMeter
             visible: osd.brightnessMode
@@ -121,7 +157,7 @@ PanelWindow {
 
         Column {
             id: col
-            visible: !osd.brightnessMode
+            visible: !osd.brightnessMode && !osd.layoutMode
             x: 14
             anchors.verticalCenter: parent.verticalCenter
             spacing: 10
@@ -132,7 +168,7 @@ PanelWindow {
                 node: Pipewire.defaultAudioSink
                 label: "master"
                 circleSize: 140
-                meterColour: M.accentFill
+                meterColour: MeowColors.accentFill
                 isMaster: true
                 selected: osd.st ? osd.st.osdSelected === "master" : false
             }
@@ -146,7 +182,7 @@ PanelWindow {
                     node: modelData
                     label: (modelData.description || modelData.name || modelData.nickname || "app").toLowerCase()
                     circleSize: 100
-                    meterColour: M.text
+                    meterColour: MeowColors.text
                     selected: osd.st ? osd.st.osdSelected === ("node:" + modelData.id) : false
                 }
             }

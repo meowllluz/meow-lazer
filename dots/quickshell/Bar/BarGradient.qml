@@ -5,6 +5,7 @@ import "../Theme/Meow.js" as M
 import "../Theme/Tokens.js" as T
 import "../Theme/OsEasing.js" as E
 import "../Components"
+import "../Theme"
 
 // Toolbar.cs ToolbarBackground.gradientBackground:
 //   Box, RelativeSizeAxes X, Anchor BottomLeft, Height 80,
@@ -42,8 +43,8 @@ PanelWindow {
         anchors.fill: parent
         opacity: fade.value
         gradient: Gradient {
-            GradientStop { position: 0.0; color: M.a(M.bg, 0.75) }
-            GradientStop { position: 1.0; color: M.a(M.bg, 0.0) }
+            GradientStop { position: 0.0; color: M.a(MeowColors.bg, 0.75) }
+            GradientStop { position: 1.0; color: M.a(MeowColors.bg, 0.0) }
         }
     }
 }

@@ -25,6 +25,15 @@ ShellRoot {
 
     Variants {
         model: Quickshell.screens
+        delegate: DesktopClock {
+            required property var modelData
+            screen: modelData
+            st: shellState
+        }
+    }
+
+    Variants {
+        model: Quickshell.screens
         delegate: Bar {
             required property var modelData
             screen: modelData

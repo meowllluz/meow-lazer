@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import "../Theme/Meow.js" as M
 import "../Theme/OsEasing.js" as E
+import "../Theme"
 
 // Wallpaper layer - one background-layer window per monitor, input-transparent.
 // Motion is osu's ParallaxContainer (osu.Game/Graphics/Containers/ParallaxContainer.cs):
@@ -16,7 +17,7 @@ PanelWindow {
     property var st
 
     anchors { top: true; left: true; right: true; bottom: true }
-    color: M.bg
+    color: MeowColors.bg
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "dots-wallpaper"
     WlrLayershell.layer: WlrLayer.Background

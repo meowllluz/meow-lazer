@@ -25,8 +25,11 @@
 | тема | `State/State.qml`, `theme/templates/` | конвейер matugen: обои → `Theme/Palette.js` + темы приложений |
 | анимации | `Theme/OsEasing.js`, `Components/OsuAnim.qml` | точные кривые osu, `*.run(value, ms, easing)` как `ScaleTo()` |
 | обои | `Wallpaper/Wallpaper.qml`, `scripts/hypr-cursor.py` | background-окно на каждый монитор: картинка обоев, математика osu `ParallaxContainer` (amount 0.02, scale 1.02, насыщение `1 - 0.999^|rel|`, сглаживание 100 мс), при открытии уведомлений/настроек уезжают в сторону (500 мс); позиция курсора читается из командного сокета Hyprland одним процессом-хелпером |
-| настройки | `Drawers/SettingsDrawer.qml` | панель слева, сайдбар appearance / system / shell / theme: сетки обоев и аватарок (файлы из ~/Pictures), тумблеры параллакса и «на все мониторы», слайдер яркости, встроенный control center, секунды часов / системная строка / время тоста / глиф quick-плитки, тумблеры шаблонов matugen + apply |
-| яркость | `SunDim.qml`, `Osd/BrightnessMeter.qml` | программное затемнение поверх всего (на десктопе нет backlight) + кольцевой OSD как у громкости; IPC `brightnessUp` / `brightnessDown` |
+| настройки | `Drawers/SettingsDrawer.qml`, `Components/FilePicker.qml` | узкая панель слева (500) со сворачиваемыми анимированными группами: appearance (сетка обоев + выбор папки, аватар через файл-пикер, параллакс/все мониторы, яркость + бэкенд), system (встроенный control center), shell (секунды часов, системная строка, OSD раскладки, время тоста, глиф quick, часы на рабочем столе), theme (чипы схемы палитры, авто-тема, 25 шаблонов matugen с тумблерами, apply) |
+| яркость | `SunDim.qml`, `Osd/BrightnessMeter.qml` | бэкенды: `ddcutil` (внешние мониторы, DDC/CI), `brightnessctl` (подсветка ноутов), `dim` (программное затемнение); авто-детект или выбор в настройках; значение применяется через 180 мс после последнего изменения; кольцевой OSD; IPC `brightnessUp` / `brightnessDown` |
+| палитра | `Theme/MeowColors.qml` | живая палитра шелла: парсит `Theme/Palette.js` от matugen и мапит роли (фон=surface, карточки=surfaceContainerLow/High, рамки=outlineVariant, текст=onSurface, акцент=primary); все цвета в шелле привязаны к ней, смена обоев сразу перекрашивает всё; фолбэк — токены из DESIGN.md |
+| часы на рабочем столе | `Wallpaper/DesktopClock.qml` | текстовый виджет на обоях (слой Bottom, input-маска только на область часов): свой формат даты (Qt, `\n` = перенос), шрифт, роль цвета из палитры, размер, позиция слайдерами или мышкой |
+| OSD | `Osd/Osd.qml`, `Osd/VolumeMeter.qml`, `Osd/BrightnessMeter.qml` | громкость (мастер + приложения), яркость (кольцо), раскладка (us/ru по событию `activelayout` из Hyprland через `scripts/hypr-events.py`) |
 | токены дизайна | `Theme/Meow.js` | палитра из `DESIGN.md` (bg/surface/surface-2/border/text/muted/accent/accent-fill), Google Sans + Google Sans Code, радиусы 28/16/12/8, cubic-bezier кривые (std/emph/spring/in) |
 
 ## Что нужно
@@ -34,7 +37,7 @@
 - `quickshell` (extra), `matugen` (extra)
 - `Symbols Nerd Font` для иконок, шрифты `Google Sans` + `Google Sans Code` (типографика сайта)
 - `power-profiles-daemon` (плитка режима питания), `networkmanager` (`nmcli`), `bluez` (`bluetoothctl`)
-- `python3` (счётчики в баре и хелпер курсора Hyprland)
+- `python3` (счётчики в баре, хелперы курсора/событий Hyprland), `brightnessctl` / `ddcutil` (яркость)
 - `Hyprland` опционально: кнопки воркспейсов появляются, когда Hyprland подключён
 
 ## Запуск

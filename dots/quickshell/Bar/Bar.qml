@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
@@ -7,6 +8,7 @@ import "../Theme/Meow.js" as M
 import "../Theme/Tokens.js" as T
 import "../Theme/OsEasing.js" as E
 import "../Components"
+import "../Theme"
 
 // Top bar, re-skinned with the Meow Linux design tokens (DESIGN.md): ink strip with a hairline
 // bottom border, mono-ish muted icons that turn pink when active; layout still follows the
@@ -27,7 +29,7 @@ PanelWindow {
     anchors { top: true; left: true; right: true }
     implicitHeight: T.barPx
     exclusiveZone: T.barPx
-    color: M.bg
+    color: MeowColors.bg
     WlrLayershell.namespace: "dots-bar"
 
     // Pipewire node properties (volume / muted) are only observed while the node is tracked
@@ -75,7 +77,7 @@ PanelWindow {
         Rectangle {
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
             height: 1
-            color: M.border
+            color: MeowColors.border
         }
 
         // Toolbar hover: the barrier gradient (BarGradient.qml) shows while the pointer is anywhere
@@ -150,33 +152,30 @@ PanelWindow {
                         readonly property bool active: bar.hyprActive && Hyprland.focusedWorkspace
                             ? Hyprland.focusedWorkspace.id === modelData
                             : bar.localWorkspace === modelData
-                        width: 34
+                        width: 26
                         height: 34
 
+                        // hover plate
                         Rectangle {
-                            anchors.fill: parent
-                            radius: M.radiusXs
-                            color: M.surface2
+                            anchors.centerIn: parent
+                            width: 20
+                            height: 20
+                            radius: 10
+                            color: MeowColors.surface2
                             opacity: wsMouse.containsMouse ? 1 : 0
                             Behavior on opacity { NumberAnimation { duration: 160 } }
                         }
-                        Text {
-                            anchors.centerIn: parent
-                            text: "" + wsItem.modelData
-                            color: wsItem.active ? M.accent : M.muted
-                            font.family: M.fontSans
-                            font.pixelSize: 15
-                            font.weight: wsItem.active ? Font.Bold : Font.Normal
-                        }
+                        // the dot: filled accent when active, small mute ring otherwise, spring size change
                         Rectangle {
-                            y: wsItem.height - 5
-                            x: (wsItem.width - 16) / 2
-                            width: 16
-                            height: 2
-                            radius: 1
-                            color: M.accent
-                            opacity: wsItem.active ? 1 : 0
+                            anchors.centerIn: parent
+                            width: wsItem.active ? 9 : 6
+                            height: width
+                            radius: width / 2
+                            color: wsItem.active ? MeowColors.accent : MeowColors.muted
+                            opacity: wsItem.active ? 1 : (wsMouse.containsMouse ? 0.9 : 0.45)
+                            Behavior on width { NumberAnimation { duration: 240; easing.type: Easing.OutBack } }
                             Behavior on opacity { NumberAnimation { duration: 180 } }
+                            Behavior on color { ColorAnimation { duration: 180 } }
                         }
                         MouseArea {
                             id: wsMouse
@@ -228,7 +227,7 @@ PanelWindow {
                     x: 10
                     anchors.verticalCenter: parent.verticalCenter
                     text: "\u{f075a}"
-                    color: M.text
+                    color: MeowColors.text
                     font.family: T.iconFamily
                     font.pixelSize: T.iconSize
                 }
@@ -252,13 +251,13 @@ PanelWindow {
                     Rectangle {
                         anchors.fill: parent
                         radius: width / 2
-                        color: M.border
+                        color: MeowColors.border
                     }
                     Rectangle {
                         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                         height: parent.height * fillAnim.value
                         radius: width / 2
-                        color: M.accentFill
+                        color: MeowColors.accentFill
                     }
                     Component.onCompleted: fillAnim.jump(vol)
 
@@ -277,7 +276,7 @@ PanelWindow {
                     x: 20
                     anchors.verticalCenter: parent.verticalCenter
                     text: bar.st ? bar.st.userName : ""
-                    color: M.text
+                    color: MeowColors.text
                     font.family: bar.st ? bar.st.font : T.defaultFont
                     font.pixelSize: 16
                 }
@@ -288,37 +287,37 @@ PanelWindow {
                     width: 32
                     height: 32
                     radius: M.radiusXs
-                    color: M.surface2
+                    color: MeowColors.surface2
                     border.width: 1
-                    border.color: M.border
+                    border.color: MeowColors.border
                     readonly property bool hasAvatar: bar.st ? bar.st.avatar !== "" : false
                     visible: !hasAvatar
                     Text {
                         anchors.centerIn: parent
                         text: "\u{f0013}"
-                        color: M.muted
+                        color: MeowColors.muted
                         font.family: T.iconFamily
                         font.pixelSize: 20
                     }
                 }
-                Rectangle {
+                Item {
                     visible: bar.st ? bar.st.avatar !== "" : false
                     x: 20 + userName.implicitWidth + 5
                     anchors.verticalCenter: parent.verticalCenter
                     width: 32
                     height: 32
-                    radius: M.radiusXs
-                    color: M.surface2
-                    border.width: 1
-                    border.color: M.border
-                    clip: true
-                    Image {
+
+                    RoundImage {
                         anchors.fill: parent
-                        anchors.margins: 1
-                        source: bar.st && bar.st.avatar !== "" ? "file://" + bar.st.avatar : ""
-                        sourceSize: Qt.size(64, 64)
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
+                        src: bar.st && bar.st.avatar !== "" ? "file://" + bar.st.avatar : ""
+                        sourceSize: 64
+                    }
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: width / 2
+                        color: "transparent"
+                        border.width: 1
+                        border.color: MeowColors.border
                     }
                 }
             }
@@ -362,7 +361,7 @@ PanelWindow {
                             id: realTime
                             anchors.centerIn: parent
                             text: Qt.formatDateTime(tick.date, clockButton.timePattern)
-                            color: M.text
+                            color: MeowColors.text
                             font.family: bar.st ? bar.st.font : T.defaultFont
                             font.pixelSize: 16
                             font.letterSpacing: -1.5
@@ -400,13 +399,13 @@ PanelWindow {
                     height: 16
                     width: badgeText.implicitWidth + 10
                     radius: height / 2
-                    color: M.accentFill
+                    color: MeowColors.accentFill
                     Text {
                         id: badgeText
                         anchors.centerIn: parent
                         y: -1
                         text: bar.st ? String(bar.st.unread) : "0"
-                        color: M.onFill
+                        color: MeowColors.onFill
                         font.family: bar.st ? bar.st.font : T.defaultFont
                         font.pixelSize: 14
                         font.bold: true

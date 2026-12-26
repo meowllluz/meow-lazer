@@ -1,6 +1,7 @@
 import QtQuick
 import "../Theme/Tokens.js" as T
 import "../Theme/Meow.js" as M
+import "../Theme"
 
 // System counters in the bar: RAM, CPU load, GPU temperature, VRAM load and the battery
 // (only shown when a battery exists, i.e. on laptops). Values come from scripts/sysinfo.py
@@ -33,8 +34,8 @@ Row {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 textFormat: Text.RichText
-                text: "<font color='" + M.muted + "'>" + modelData.k + "</font> " + modelData.v
-                color: M.text
+                text: "<font color='" + MeowColors.muted + "'>" + modelData.k + "</font> " + modelData.v
+                color: MeowColors.text
                 font.family: M.fontMono
                 font.pixelSize: 11
             }
@@ -46,7 +47,7 @@ Row {
                     anchors.centerIn: parent
                     width: 1
                     height: 12
-                    color: M.border
+                    color: MeowColors.border
                     visible: index < root.items.length - 1
                 }
             }

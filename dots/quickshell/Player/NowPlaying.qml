@@ -7,6 +7,7 @@ import "../Theme/OsColors.js" as Os
 import "../Theme/Tokens.js" as T
 import "../Theme/OsEasing.js" as E
 import "../Components"
+import "../Theme"
 
 // Now playing card (top-right, 420x148): ink plate, hairline border, cover tile on the left,
 // mono tag, title/artist, hairline progress with accent fill (hover thickens, click seeks),
@@ -125,9 +126,9 @@ PanelWindow {
                 id: playerContainer
                 anchors.fill: parent
                 radius: M.radiusM
-                color: M.bg
+                color: MeowColors.bg
                 border.width: 1
-                border.color: M.border
+                border.color: MeowColors.border
                 clip: true
 
                 // cover tile (left)
@@ -137,9 +138,9 @@ PanelWindow {
                     width: 96
                     height: 96
                     radius: M.radiusS
-                    color: M.surface
+                    color: MeowColors.surface
                     border.width: 1
-                    border.color: M.border
+                    border.color: MeowColors.border
                     clip: true
                     Image {
                         anchors.fill: parent
@@ -152,7 +153,7 @@ PanelWindow {
                         anchors.centerIn: parent
                         visible: !(win.player && win.player.trackArtUrl)
                         text: "\uf075a"
-                        color: M.muted
+                        color: MeowColors.muted
                         font.family: T.iconFamily
                         font.pixelSize: 26
                     }
@@ -163,7 +164,7 @@ PanelWindow {
                     x: 128
                     y: 18
                     text: "now playing"
-                    color: M.muted
+                    color: MeowColors.muted
                     font.family: M.fontMono
                     font.pixelSize: 10
                 }
@@ -173,7 +174,7 @@ PanelWindow {
                     y: 36
                     width: parent.width - 128 - 16
                     text: win.player && win.player.trackTitle ? win.player.trackTitle : "nothing to play"
-                    color: M.text
+                    color: MeowColors.text
                     elide: Text.ElideRight
                     font.family: M.fontSans
                     font.pixelSize: 19
@@ -184,7 +185,7 @@ PanelWindow {
                     y: 62
                     width: parent.width - 128 - 16
                     text: win.player && win.player.trackArtist ? win.player.trackArtist : ""
-                    color: M.muted
+                    color: MeowColors.muted
                     elide: Text.ElideRight
                     font.family: M.fontSans
                     font.pixelSize: 14
@@ -205,11 +206,11 @@ PanelWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width
                         height: barHeightAnim.value
-                        color: M.border
+                        color: MeowColors.border
                         Rectangle {
                             width: parent.width * progress.value
                             height: parent.height
-                            color: M.accentFill
+                            color: MeowColors.accentFill
                         }
                     }
                     MouseArea {
@@ -228,7 +229,7 @@ PanelWindow {
                     x: 128
                     y: 102
                     text: win.fmt(win.shownPosition) + " / " + win.fmt(win.player ? win.player.length : 0)
-                    color: M.muted
+                    color: MeowColors.muted
                     font.family: M.fontMono
                     font.pixelSize: 10
                 }
@@ -240,9 +241,9 @@ PanelWindow {
                     spacing: 4
                     IconButton {
                         glyph: "\uf074"
-                        hoverColour: M.a(M.accent, 0.18)
-                        flashColour: M.a(M.accent, 0.35)
-                        iconColour: win.shuffleOn ? M.accent : M.muted
+                        hoverColour: M.a(MeowColors.accent, 0.18)
+                        flashColour: M.a(MeowColors.accent, 0.35)
+                        iconColour: win.shuffleOn ? MeowColors.accent : MeowColors.muted
                         onClicked: {
                             win.shuffleOn = !win.shuffleOn
                             if (win.player && win.player.shuffleSupported)
@@ -251,25 +252,25 @@ PanelWindow {
                     }
                     IconButton {
                         glyph: "\uf048"
-                        hoverColour: M.a(M.accent, 0.18)
-                        flashColour: M.a(M.accent, 0.35)
-                        iconColour: M.text
+                        hoverColour: M.a(MeowColors.accent, 0.18)
+                        flashColour: M.a(MeowColors.accent, 0.35)
+                        iconColour: MeowColors.text
                         enabled: win.player !== null
                         onClicked: if (win.player) win.player.previous()
                     }
                     IconButton {
                         glyph: win.player && win.player.isPlaying ? "\u{f28c}" : "\uf01d"
-                        hoverColour: M.a(M.accent, 0.18)
-                        flashColour: M.a(M.accent, 0.35)
-                        iconColour: M.accent
+                        hoverColour: M.a(MeowColors.accent, 0.18)
+                        flashColour: M.a(MeowColors.accent, 0.35)
+                        iconColour: MeowColors.accent
                         enabled: win.player !== null && win.player.canTogglePlaying
                         onClicked: if (win.player) win.player.togglePlaying()
                     }
                     IconButton {
                         glyph: "\uf051"
-                        hoverColour: M.a(M.accent, 0.18)
-                        flashColour: M.a(M.accent, 0.35)
-                        iconColour: M.text
+                        hoverColour: M.a(MeowColors.accent, 0.18)
+                        flashColour: M.a(MeowColors.accent, 0.35)
+                        iconColour: MeowColors.text
                         enabled: win.player !== null
                         onClicked: if (win.player) win.player.next()
                     }

@@ -5,6 +5,7 @@ import "../Theme/Meow.js" as M
 import "../Theme/Tokens.js" as T
 import "../Theme/OsEasing.js" as E
 import "../Components"
+import "../Theme"
 
 // Volume meter in the Meow Linux look:
 //   plate: ink circle with a hairline border; track ring hairline; value arc in meterColour
@@ -21,7 +22,7 @@ Item {
     property var node: null
     property string label: ""
     property real circleSize: 100
-    property color meterColour: M.accentFill
+    property color meterColour: MeowColors.accentFill
     property bool isMaster: false
     property bool selected: false
 
@@ -104,15 +105,15 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius: width / 2
-            color: M.surface
+            color: MeowColors.surface
             border.width: 1
-            border.color: selGlow.value > 0.5 ? Qt.rgba(root.meterColour.r, root.meterColour.g, root.meterColour.b, 0.75) : M.border
+            border.color: selGlow.value > 0.5 ? Qt.rgba(root.meterColour.r, root.meterColour.g, root.meterColour.b, 0.75) : MeowColors.border
         }
 
         Shape {
             anchors.fill: parent
             ShapePath {
-                strokeColor: M.border
+                strokeColor: MeowColors.border
                 strokeWidth: Math.max(3, root.rad * 0.035)
                 fillColor: "transparent"
                 PathAngleArc {
@@ -137,7 +138,7 @@ Item {
         Text {
             anchors.centerIn: parent
             text: root.volumeDisplay >= 0.995 ? "MAX" : "" + Math.round(root.volumeDisplay * 100)
-            color: M.text
+            color: MeowColors.text
             font.family: T.defaultFont
             font.pixelSize: Math.round(0.2 * root.circleSize)
             font.bold: true
@@ -154,16 +155,16 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius: 15
-            color: M.surface
+            color: MeowColors.surface
             border.width: 1
-            border.color: muteHover.hovered ? M.accent : M.border
+            border.color: muteHover.hovered ? MeowColors.accent : MeowColors.border
             Behavior on border.color { ColorAnimation { duration: 200 } }
         }
         Text {
             anchors.centerIn: parent
             anchors.horizontalCenterOffset: root.muted ? -1 : 0
             text: root.muted ? "\uf075f" : "\uf028"
-            color: root.muted ? M.muted : M.text
+            color: root.muted ? MeowColors.muted : MeowColors.text
             font.family: T.iconFamily
             font.pixelSize: root.muted ? 11 : 13
         }
@@ -183,7 +184,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: Math.min(implicitWidth, 150)
         text: root.label
-        color: root.selected ? root.meterColour : M.muted
+        color: root.selected ? root.meterColour : MeowColors.muted
         elide: Text.ElideRight
         font.family: M.fontMono
         font.pixelSize: 12

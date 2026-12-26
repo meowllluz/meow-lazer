@@ -5,12 +5,13 @@ import "../Theme/Tokens.js" as T
 import "../Theme/Meow.js" as M
 import "../Theme/OsEasing.js" as E
 import "../Components"
+import "../Theme"
 
-// Settings panel: slides in from the left edge, ink plate with a hairline right border,
-// line-art sidebar (appearance / system / shell / theme) + scrollable content.
-// Everything here is wired to real behaviour: wallpapers and avatar are picked from real files,
-// "system" embeds the same control center as the notifications panel footer, "shell" changes
-// real shell options, "theme" drives the matugen pipeline.
+// Settings panel: narrow ink plate sliding in from the left (500 units wide, sidebar + content).
+// Every block is a collapsible Group (header row with a chevron, animated height), all controls
+// drive real behaviour: wallpapers / avatar via file picker, wallpaper folder, parallax toggles,
+// brightness + backend, embedded control center, bar / notifications / quick tile options,
+// palette scheme, auto-theme and the matugen template switches.
 PanelWindow {
     id: win
     property var st
@@ -26,7 +27,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "dots-settings"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: st && st.textFocus ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     readonly property string screenName: screen ? screen.name : ""
     readonly property var sections: [
@@ -39,10 +40,12 @@ PanelWindow {
         { g: "\uf0e7" }, { g: "\uf005" }, { g: "\uf004" },
         { g: "\uf001" }, { g: "\uf075a" }, { g: "\uf023" }
     ]
+    readonly property real contentWidth: 334
 
     OsuAnim { id: slide; curve: M.easeEmph; from: 0; to: 0 }
     OsuAnim { id: fade; curve: M.easeStd; from: 0; to: 0 }
     OsuAnim { id: dim; curve: M.easeStd; from: 0; to: 0 }
+    OsuAnim { id: pageFade; curve: M.easeStd; from: 1; to: 1 }
 
     onOpenChanged: {
         if (open) {
@@ -61,14 +64,78 @@ PanelWindow {
     }
     Timer { id: hideTimer; interval: 360; onTriggered: win.shown = false }
     onShownChanged: if (!shown && win.st) win.st.ccPanel = ""
+    onSectionChanged: pageFade.run(0.3, 1, 1)
 
-    // ---- small building blocks ---------------------------------------------------------
-    component SectionLabel: Text {
-        text: "section"
-        color: M.muted
-        font.family: M.fontMono
-        font.pixelSize: 11
-        font.letterSpacing: 1.2
+    // ---------------- building blocks ----------------
+    component Group: Item {
+        id: grp
+        property string title: ""
+        property bool open: true
+        default property alias content: col.data
+        width: win.contentWidth
+
+        Rectangle {
+            id: head
+            width: parent.width
+            height: 34
+            radius: M.radiusXs
+            color: headMa.containsMouse ? M.surface2 : "transparent"
+            Behavior on color { ColorAnimation { duration: 140 } }
+            Text {
+                x: 2
+                anchors.verticalCenter: parent.verticalCenter
+                text: grp.title
+                color: headMa.containsMouse ? MeowColors.accent : MeowColors.text
+                font.family: M.fontSans
+                font.pixelSize: 15
+                font.weight: Font.Medium
+            }
+            Text {
+                id: chev
+                anchors.right: parent.right
+                anchors.rightMargin: 8
+                anchors.verticalCenter: parent.verticalCenter
+                text: "\uf078"
+                color: headMa.containsMouse ? MeowColors.accent : MeowColors.muted
+                font.family: T.iconFamily
+                font.pixelSize: 11
+                rotation: grp.open ? 0 : -90
+                Behavior on rotation { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            }
+            MouseArea {
+                id: headMa
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: grp.open = !grp.open
+            }
+        }
+        Rectangle {
+            x: 0
+            y: head.height
+            width: parent.width
+            height: 1
+            color: MeowColors.border
+            opacity: 0.6
+        }
+
+        OsuAnim { id: innerAnim; curve: M.easeEmph; from: 1; to: 1 }
+        onOpenChanged: innerAnim.run(open ? 1 : 0, open ? 300 : 220, M.easeEmph)
+        Component.onCompleted: innerAnim.jump(open ? 1 : 0)
+
+        Item {
+            id: clipBox
+            y: head.height + 9
+            width: parent.width
+            clip: true
+            height: innerAnim.value * col.implicitHeight
+            Column {
+                id: col
+                width: parent.width
+                spacing: 8
+            }
+        }
+        height: head.height + 9 + clipBox.height + 10
     }
     component RowToggle: Item {
         id: row
@@ -76,28 +143,30 @@ PanelWindow {
         property string desc: ""
         property bool checked: false
         signal toggled()
-        width: 440
-        height: 44
+        width: win.contentWidth
+        height: desc === "" ? 30 : 40
         Text {
-            x: 0
-            y: 2
+            x: 2
+            y: 0
             text: row.label
-            color: M.text
+            color: MeowColors.text
             font.family: M.fontSans
-            font.pixelSize: 15
+            font.pixelSize: 14
         }
         Text {
-            x: 0
-            y: 24
-            width: parent.width - 60
+            x: 2
+            y: 20
+            width: parent.width - 56
+            visible: row.desc !== ""
             text: row.desc
-            color: M.muted
+            color: MeowColors.muted
             font.family: M.fontMono
-            font.pixelSize: 10
+            font.pixelSize: 9
             elide: Text.ElideRight
         }
         MeowToggle {
             anchors.right: parent.right
+            anchors.rightMargin: 2
             anchors.verticalCenter: parent.verticalCenter
             checked: row.checked
             onToggled: row.toggled()
@@ -111,21 +180,24 @@ PanelWindow {
         property real to: 100
         property string unit: ""
         signal moved(real v)
-        width: 440
-        height: 44
+        width: win.contentWidth
+        height: 34
         Text {
-            x: 0
+            x: 2
             anchors.verticalCenter: parent.verticalCenter
+            width: 120
             text: srow.label
-            color: M.text
+            color: MeowColors.text
             font.family: M.fontSans
-            font.pixelSize: 15
+            font.pixelSize: 14
+            elide: Text.ElideRight
         }
         MeowSlider {
+            anchors.left: parent.left
+            anchors.leftMargin: 126
             anchors.right: parent.right
-            anchors.rightMargin: 56
+            anchors.rightMargin: 46
             anchors.verticalCenter: parent.verticalCenter
-            width: 180
             value: srow.value
             from: srow.from
             to: srow.to
@@ -133,37 +205,62 @@ PanelWindow {
         }
         Text {
             anchors.right: parent.right
+            anchors.rightMargin: 2
             anchors.verticalCenter: parent.verticalCenter
-            width: 48
+            width: 40
             horizontalAlignment: Text.AlignRight
             text: Math.round(srow.value) + srow.unit
-            color: M.accent
+            color: MeowColors.accent
             font.family: M.fontMono
-            font.pixelSize: 11
+            font.pixelSize: 10
         }
     }
-    component Hair: Rectangle {
-        width: 440
-        height: 1
-        color: M.border
+    component Chip: Rectangle {
+        id: chip
+        property string label: ""
+        property bool selected: false
+        signal clicked()
+        width: chipText.implicitWidth + 20
+        height: 26
+        radius: M.radiusXs
+        color: chip.selected ? M.a(MeowColors.accentFill, 0.22) : (chipMa.containsMouse ? MeowColors.surface2 : MeowColors.surface)
+        border.width: 1
+        border.color: chip.selected ? MeowColors.accent : MeowColors.border
+        Behavior on color { ColorAnimation { duration: 140 } }
+        Text {
+            id: chipText
+            anchors.centerIn: parent
+            text: chip.label
+            color: chip.selected ? MeowColors.accent : MeowColors.text
+            font.family: M.fontMono
+            font.pixelSize: 10
+        }
+        MouseArea {
+            id: chipMa
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: chip.clicked()
+        }
     }
     component ActionButton: Rectangle {
         id: btn
         property string label: ""
         signal clicked()
-        width: btnText.implicitWidth + 32
-        height: 32
+        width: btnText.implicitWidth + 26
+        height: 28
         radius: M.radiusXs
-        color: btnMa.containsMouse ? M.surface2 : M.surface
+        color: btnMa.containsMouse ? MeowColors.surface2 : MeowColors.surface
         border.width: 1
-        border.color: btnMa.containsMouse ? M.accent : M.border
+        border.color: btnMa.containsMouse ? MeowColors.accent : MeowColors.border
+        Behavior on border.color { ColorAnimation { duration: 140 } }
         Text {
             id: btnText
             anchors.centerIn: parent
             text: btn.label
-            color: btnMa.containsMouse ? M.accent : M.text
+            color: btnMa.containsMouse ? MeowColors.accent : MeowColors.text
             font.family: M.fontMono
-            font.pixelSize: 11
+            font.pixelSize: 10
         }
         MouseArea {
             id: btnMa
@@ -192,67 +289,67 @@ PanelWindow {
 
         Rectangle {
             id: panel
-            width: 660
+            width: 500
             height: root.height
             x: -width + width * slide.value
-            color: M.bg
+            color: MeowColors.bg
             opacity: fade.value
+
+            MouseArea { anchors.fill: parent }   // clicks on the panel body never close the drawer
 
             Rectangle {
                 anchors.right: parent.right
                 width: 1
                 height: parent.height
-                color: M.border
+                color: MeowColors.border
             }
 
             // ---- sidebar ----
-            Item {
+            Column {
                 id: side
-                width: 150
-                height: parent.height
-                Column {
-                    x: 0
-                    y: 20
-                    width: parent.width
-                    Repeater {
-                        model: win.sections
-                        delegate: Item {
-                            id: sideRow
-                            required property var modelData
-                            width: side.width
-                            height: 36
-                            readonly property bool active: win.section === modelData.k
-                            Rectangle {
-                                anchors.fill: parent
-                                anchors.leftMargin: 10
-                                anchors.rightMargin: 10
-                                radius: M.radiusXs
-                                color: M.surface2
-                                opacity: sideMouse.containsMouse && !sideRow.active ? 0.7 : 0
-                            }
-                            Rectangle {
-                                x: 0
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 2
-                                height: 16
-                                color: M.accent
-                                visible: sideRow.active
-                            }
-                            Text {
-                                x: 22
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: sideRow.modelData.t
-                                color: sideRow.active ? M.accent : M.text
-                                font.family: M.fontMono
-                                font.pixelSize: 12
-                            }
-                            MouseArea {
-                                id: sideMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: win.section = sideRow.modelData.k
-                            }
+                x: 0
+                y: 18
+                width: 118
+                Repeater {
+                    model: win.sections
+                    delegate: Item {
+                        id: sideRow
+                        required property var modelData
+                        width: 118
+                        height: 34
+                        readonly property bool active: win.section === modelData.k
+                        Rectangle {
+                            anchors.fill: parent
+                            anchors.leftMargin: 8
+                            anchors.rightMargin: 8
+                            radius: M.radiusXs
+                            color: MeowColors.surface2
+                            opacity: sideMouse.containsMouse && !sideRow.active ? 0.7 : 0
+                            Behavior on opacity { NumberAnimation { duration: 140 } }
+                        }
+                        Rectangle {
+                            x: 0
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 2
+                            height: 16
+                            color: MeowColors.accent
+                            opacity: sideRow.active ? 1 : 0
+                            Behavior on opacity { NumberAnimation { duration: 160 } }
+                        }
+                        Text {
+                            x: 18
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: sideRow.modelData.t
+                            color: sideRow.active ? MeowColors.accent : MeowColors.text
+                            font.family: M.fontMono
+                            font.pixelSize: 11
+                        }
+                        MouseArea {
+                            id: sideMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: win.section = sideRow.modelData.k
                         }
                     }
                 }
@@ -261,161 +358,186 @@ PanelWindow {
             // ---- content ----
             Flickable {
                 id: flick
-                x: 150
-                width: parent.width - 150
+                x: 118
+                width: parent.width - 118
                 height: parent.height
-                contentHeight: content.implicitHeight + 48
+                contentHeight: content.implicitHeight + 60
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
 
                 Column {
                     id: content
-                    x: 28
-                    y: 24
-                    width: 440
-                    spacing: 12
+                    x: 24
+                    y: 20
+                    width: win.contentWidth
+                    spacing: 6
+                    opacity: pageFade.value
 
                     // =================== appearance ===================
                     Column {
                         visible: win.section === "appearance"
                         width: parent.width
-                        spacing: 10
+                        spacing: 6
 
-                        SectionLabel { text: "wallpaper" }
-                        Flow {
-                            width: parent.width
-                            spacing: 8
-                            Repeater {
-                                model: win.st ? win.st.wallpapers : []
-                                delegate: Rectangle {
-                                    id: wpThumb
-                                    required property var modelData
-                                    readonly property bool cur: win.st ? win.st.wallpaperFor(win.screenName) === modelData : false
-                                    width: 140
-                                    height: 80
-                                    radius: M.radiusXs
-                                    color: M.surface
-                                    border.width: 1
-                                    border.color: cur ? M.accent : M.border
-                                    clip: true
-                                    Image {
-                                        anchors.fill: parent
-                                        anchors.margins: 1
-                                        source: "file://" + wpThumb.modelData
-                                        sourceSize: Qt.size(280, 160)
-                                        fillMode: Image.PreserveAspectCrop
-                                        asynchronous: true
-                                        cache: true
+                        Group {
+                            title: "wallpaper"
+                            open: true
+                            Flickable {
+                                id: wpFlick
+                                width: parent.width
+                                height: Math.min(wpFlow.implicitHeight, 202)
+                                contentHeight: wpFlow.implicitHeight
+                                clip: true
+                                interactive: contentHeight > height
+                                boundsBehavior: Flickable.StopAtBounds
+                                Flow {
+                                    id: wpFlow
+                                    width: wpFlick.width
+                                    spacing: 6
+                                    Repeater {
+                                        model: win.st ? win.st.wallpapers : []
+                                        delegate: Rectangle {
+                                            id: wpThumb
+                                            required property var modelData
+                                            readonly property bool cur: win.st ? win.st.wallpaperFor(win.screenName) === modelData : false
+                                            width: 107
+                                            height: 62
+                                            radius: M.radiusXs
+                                            color: MeowColors.surface
+                                            border.width: 1
+                                            border.color: cur ? MeowColors.accent : MeowColors.border
+                                            clip: true
+                                            Image {
+                                                anchors.fill: parent
+                                                anchors.margins: 1
+                                                source: "file://" + wpThumb.modelData
+                                                sourceSize: Qt.size(240, 140)
+                                                fillMode: Image.PreserveAspectCrop
+                                                asynchronous: true
+                                                cache: true
+                                                opacity: 0.85 + (wpThumb.cur ? 0.15 : (wpMa.containsMouse ? 0.15 : 0))
+                                                Behavior on opacity { NumberAnimation { duration: 150 } }
+                                            }
+                                            MouseArea {
+                                                id: wpMa
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: win.st.applyWallpaper(wpThumb.modelData, win.st.wallpaperAll, win.screenName)
+                                            }
+                                        }
                                     }
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: win.st.applyWallpaper(wpThumb.modelData, win.st.wallpaperAll, win.screenName)
+                                    Text {
+                                        visible: win.st ? win.st.wallpapers.length === 0 : true
+                                        text: "no images in the wallpaper folder"
+                                        color: MeowColors.muted
+                                        font.family: M.fontMono
+                                        font.pixelSize: 10
                                     }
                                 }
+                            }
+                            Row {
+                                spacing: 8
+                                ActionButton {
+                                    label: "folder: " + (win.st ? win.st.wallpaperDirLabel : "")
+                                    onClicked: {
+                                        win.pickerMode = "dir"
+                                        win.pickerTarget = "wallpaperDir"
+                                        picker.openAt(win.st ? win.st.wallpaperDirPath : "")
+                                    }
+                                }
+                            }
+                        }
+
+                        Group {
+                            title: "avatar"
+                            open: false
+                            Row {
+                                spacing: 10
+                                RoundImage {
+                                    width: 44
+                                    height: 44
+                                    corner: 22
+                                    src: win.st && win.st.avatar !== "" ? "file://" + win.st.avatar : ""
+                                    sourceSize: 88
+                                }
+                                Column {
+                                    spacing: 6
+                                    Text {
+                                        text: win.st && win.st.avatar !== "" ? win.st.avatar.split("/").pop() : "no avatar"
+                                        color: MeowColors.muted
+                                        font.family: M.fontMono
+                                        font.pixelSize: 10
+                                        width: 200
+                                        elide: Text.ElideMiddle
+                                    }
+                                    Row {
+                                        spacing: 8
+                                        ActionButton {
+                                            label: "choose file"
+                                            onClicked: {
+                                                win.pickerMode = "file"
+                                                win.pickerTarget = "avatar"
+                                                picker.openAt(win.st && win.st.avatar !== "" ? win.st.avatar.slice(0, win.st.avatar.lastIndexOf("/")) : "")
+                                            }
+                                        }
+                                        ActionButton {
+                                            label: "clear"
+                                            visible: win.st ? win.st.avatar !== "" : false
+                                            onClicked: win.st.setAvatar("")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Group {
+                            title: "wallpaper motion"
+                            open: false
+                            RowToggle {
+                                label: "osu-style parallax"
+                                desc: "1.02 zoom + the wallpaper follows the cursor, panels push it sideways"
+                                checked: win.st ? win.st.wallpaperMotion : false
+                                onToggled: win.st.setWallpaperMotion(!win.st.wallpaperMotion)
+                            }
+                            RowToggle {
+                                label: "apply to all monitors"
+                                desc: "off: every monitor remembers its own wallpaper (picker applies to this screen)"
+                                checked: win.st ? win.st.wallpaperAll : true
+                                onToggled: win.st.setWallpaperAll(!win.st.wallpaperAll)
+                            }
+                        }
+
+                        Group {
+                            title: "brightness"
+                            open: false
+                            RowSlider {
+                                label: "level"
+                                from: 5
+                                to: 100
+                                unit: "%"
+                                value: win.st ? win.st.brightness : 100
+                                onMoved: function (v) { win.st.setBrightness(v) }
                             }
                             Text {
-                                visible: win.st ? win.st.wallpapers.length === 0 : true
-                                text: "no images in ~/Pictures"
-                                color: M.muted
+                                text: "backend (active: " + (win.st ? win.st.effectiveBrightnessBackend : "?") + ")"
+                                color: MeowColors.muted
                                 font.family: M.fontMono
-                                font.pixelSize: 11
+                                font.pixelSize: 10
                             }
-                        }
-
-                        Hair { width: 440 }
-
-                        SectionLabel { text: "avatar" }
-                        Flow {
-                            width: parent.width
-                            spacing: 6
-                            // "none" tile: back to the plain glyph
-                            Rectangle {
-                                width: 56; height: 56
-                                radius: M.radiusXs
-                                color: M.surface
-                                border.width: 1
-                                border.color: win.st && win.st.avatar === "" ? M.accent : M.border
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: "\uf00d"
-                                    color: M.muted
-                                    font.family: T.iconFamily
-                                    font.pixelSize: 14
-                                }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: win.st.setAvatar("")
-                                }
-                            }
-                            Repeater {
-                                model: win.st ? win.st.wallpapers : []
-                                delegate: Rectangle {
-                                    id: avThumb
-                                    required property var modelData
-                                    readonly property bool cur: win.st ? win.st.avatar === modelData : false
-                                    width: 56
-                                    height: 56
-                                    radius: M.radiusXs
-                                    color: M.surface
-                                    border.width: 1
-                                    border.color: cur ? M.accent : M.border
-                                    clip: true
-                                    Image {
-                                        anchors.fill: parent
-                                        anchors.margins: 1
-                                        source: "file://" + avThumb.modelData
-                                        sourceSize: Qt.size(112, 112)
-                                        fillMode: Image.PreserveAspectCrop
-                                        asynchronous: true
-                                        cache: true
-                                    }
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: win.st.setAvatar(avThumb.modelData)
+                            Flow {
+                                width: parent.width
+                                spacing: 6
+                                Repeater {
+                                    model: ["auto", "ddc", "backlight", "dim"]
+                                    delegate: Chip {
+                                        required property var modelData
+                                        label: modelData
+                                        selected: win.st ? win.st.brightnessBackend === modelData : false
+                                        onClicked: win.st.setBrightnessBackend(modelData)
                                     }
                                 }
                             }
-                        }
-
-                        Hair { width: 440 }
-
-                        SectionLabel { text: "wallpaper motion" }
-                        RowToggle {
-                            label: "osu-style parallax"
-                            desc: "slight zoom (1.02) and the wallpaper follows the cursor; panels push it sideways"
-                            checked: win.st ? win.st.wallpaperMotion : false
-                            onToggled: win.st.setWallpaperMotion(!win.st.wallpaperMotion)
-                        }
-                        RowToggle {
-                            label: "apply wallpapers to all monitors"
-                            desc: "off: every monitor remembers its own wallpaper (picker applies to this screen)"
-                            checked: win.st ? win.st.wallpaperAll : true
-                            onToggled: win.st.setWallpaperAll(!win.st.wallpaperAll)
-                        }
-
-                        Hair { width: 440 }
-
-                        SectionLabel { text: "brightness" }
-                        RowSlider {
-                            label: "screen brightness"
-                            from: 5
-                            to: 100
-                            unit: "%"
-                            value: win.st ? win.st.brightness : 100
-                            onMoved: function (v) { win.st.setBrightness(v) }
-                        }
-                        Text {
-                            width: parent.width
-                            text: "software dim layer (this desktop has no backlight device)"
-                            color: M.muted
-                            font.family: M.fontMono
-                            font.pixelSize: 10
                         }
                     }
 
@@ -423,19 +545,23 @@ PanelWindow {
                     Column {
                         visible: win.section === "system"
                         width: parent.width
-                        spacing: 10
+                        spacing: 6
 
-                        Text {
-                            width: parent.width
-                            text: "control center: same controls as in the notifications panel footer"
-                            color: M.muted
-                            font.family: M.fontMono
-                            font.pixelSize: 10
-                        }
-                        ControlCenter {
-                            width: 280
-                            maxHeight: 520
-                            st: win.st
+                        Group {
+                            title: "control center"
+                            open: true
+                            Text {
+                                width: parent.width
+                                text: "same controls as the notifications panel footer"
+                                color: MeowColors.muted
+                                font.family: M.fontMono
+                                font.pixelSize: 10
+                            }
+                            ControlCenter {
+                                width: 280
+                                maxHeight: 520
+                                st: win.st
+                            }
                         }
                     }
 
@@ -443,61 +569,180 @@ PanelWindow {
                     Column {
                         visible: win.section === "shell"
                         width: parent.width
-                        spacing: 10
+                        spacing: 6
 
-                        SectionLabel { text: "bar" }
-                        RowToggle {
-                            label: "clock seconds"
-                            desc: "show HH:mm:ss instead of HH:mm"
-                            checked: win.st ? win.st.clockSeconds : true
-                            onToggled: win.st.setClockSeconds(!win.st.clockSeconds)
-                        }
-                        RowToggle {
-                            label: "system counters"
-                            desc: "ram, cpu, gpu temperature and vram in the bar"
-                            checked: win.st ? win.st.showStats : true
-                            onToggled: win.st.setShowStats(!win.st.showStats)
-                        }
-
-                        Hair { width: 440 }
-
-                        SectionLabel { text: "notifications" }
-                        RowSlider {
-                            label: "toast time"
-                            from: 1000
-                            to: 10000
-                            unit: "ms"
-                            value: win.st ? win.st.toastMs : 2500
-                            onMoved: function (v) { win.st.setToastMs(v) }
+                        Group {
+                            title: "bar"
+                            open: true
+                            RowToggle {
+                                label: "clock seconds"
+                                desc: "HH:mm:ss instead of HH:mm"
+                                checked: win.st ? win.st.clockSeconds : true
+                                onToggled: win.st.setClockSeconds(!win.st.clockSeconds)
+                            }
+                            RowToggle {
+                                label: "system counters"
+                                desc: "ram, cpu, gpu temperature and vram"
+                                checked: win.st ? win.st.showStats : true
+                                onToggled: win.st.setShowStats(!win.st.showStats)
+                            }
                         }
 
-                        Hair { width: 440 }
+                        Group {
+                            title: "osd"
+                            open: true
+                            RowToggle {
+                                label: "layout osd"
+                                desc: "shows us / ru when the keyboard layout changes"
+                                checked: win.st ? win.st.osdLayout : true
+                                onToggled: win.st.setOsdLayout(!win.st.osdLayout)
+                            }
+                        }
 
-                        SectionLabel { text: "control center quick tile" }
-                        Flow {
-                            width: parent.width
-                            spacing: 6
-                            Repeater {
-                                model: win.quickGlyphs
-                                delegate: Rectangle {
-                                    required property var modelData
-                                    readonly property bool cur: win.st && win.st.quickGlyph === modelData.g
-                                    width: 40; height: 40
-                                    radius: M.radiusXs
-                                    color: cur ? M.surface2 : M.surface
-                                    border.width: 1
-                                    border.color: cur ? M.accent : M.border
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: modelData.g
-                                        color: cur ? M.accent : M.text
-                                        font.family: T.iconFamily
-                                        font.pixelSize: 16
+                        Group {
+                            title: "desktop clock"
+                            open: false
+                            RowToggle {
+                                label: "show on the desktop"
+                                desc: "text block on the wallpaper; drag it on the desktop to place"
+                                checked: win.st ? win.st.clockEnabled : false
+                                onToggled: win.st.setClockEnabled(!win.st.clockEnabled)
+                            }
+                            Rectangle {
+                                width: parent.width
+                                height: 32
+                                radius: M.radiusXs
+                                color: MeowColors.surface
+                                border.width: 1
+                                border.color: fmtInput.activeFocus ? MeowColors.accent : MeowColors.border
+                                Text {
+                                    x: 10
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "format"
+                                    color: MeowColors.muted
+                                    font.family: M.fontMono
+                                    font.pixelSize: 10
+                                }
+                                TextInput {
+                                    id: fmtInput
+                                    x: 62
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: parent.width - 72
+                                    text: win.st ? win.st.clockFormat : ""
+                                    color: MeowColors.text
+                                    font.family: M.fontMono
+                                    font.pixelSize: 12
+                                    selectionColor: M.a(MeowColors.accentFill, 0.5)
+                                    clip: true
+                                    onEditingFinished: win.st.setClockFormat(text)
+                                    onActiveFocusChanged: if (win.st) win.st.textFocus = activeFocus
+                                    Keys.onReturnPressed: { win.st.setClockFormat(text); win.st.textFocus = false }
+                                }
+                            }
+                            Text {
+                                text: "date tokens like Qt.formatDateTime: HH:mm, dddd, MMMM d, yyyy"
+                                color: MeowColors.muted
+                                font.family: M.fontMono
+                                font.pixelSize: 9
+                            }
+                            Flow {
+                                width: parent.width
+                                spacing: 6
+                                Repeater {
+                                    model: ["Google Sans", "Google Sans Display", "Google Sans Code", "Adwaita Sans", "0xProto Nerd Font"]
+                                    delegate: Chip {
+                                        required property var modelData
+                                        label: modelData === "0xProto Nerd Font" ? "0xProto" : modelData.replace("Google Sans", "G Sans")
+                                        selected: win.st ? win.st.clockFont === modelData : false
+                                        onClicked: win.st.setClockFont(modelData)
                                     }
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: win.st.setQuickGlyph(modelData.g)
+                                }
+                            }
+                            Row {
+                                spacing: 6
+                                Repeater {
+                                    model: ["text", "accent", "muted"]
+                                    delegate: Chip {
+                                        required property var modelData
+                                        label: modelData
+                                        selected: win.st ? win.st.clockRole === modelData : false
+                                        onClicked: win.st.setClockRole(modelData)
+                                    }
+                                }
+                            }
+                            RowSlider {
+                                label: "size"
+                                from: 16
+                                to: 220
+                                unit: "px"
+                                value: win.st ? win.st.clockSize : 72
+                                onMoved: function (v) { win.st.setClockSize(v) }
+                            }
+                            RowSlider {
+                                label: "x"
+                                from: 0
+                                to: 2560
+                                unit: ""
+                                value: win.st ? win.st.clockX : 120
+                                onMoved: function (v) { win.st.moveClock(v, win.st.clockY) }
+                            }
+                            RowSlider {
+                                label: "y"
+                                from: 0
+                                to: 1440
+                                unit: ""
+                                value: win.st ? win.st.clockY : 120
+                                onMoved: function (v) { win.st.moveClock(win.st.clockX, v) }
+                            }
+                        }
+
+                        Group {
+                            title: "notifications"
+                            open: false
+                            RowSlider {
+                                label: "toast time"
+                                from: 1000
+                                to: 10000
+                                unit: "ms"
+                                value: win.st ? win.st.toastMs : 2500
+                                onMoved: function (v) { win.st.setToastMs(v) }
+                            }
+                        }
+
+                        Group {
+                            title: "quick tile"
+                            open: false
+                            Text {
+                                text: "glyph of the control center quick tile"
+                                color: MeowColors.muted
+                                font.family: M.fontMono
+                                font.pixelSize: 10
+                            }
+                            Flow {
+                                width: parent.width
+                                spacing: 6
+                                Repeater {
+                                    model: win.quickGlyphs
+                                    delegate: Rectangle {
+                                        required property var modelData
+                                        readonly property bool cur: win.st && win.st.quickGlyph === modelData.g
+                                        width: 38; height: 38
+                                        radius: M.radiusXs
+                                        color: cur ? MeowColors.surface2 : MeowColors.surface
+                                        border.width: 1
+                                        border.color: cur ? MeowColors.accent : MeowColors.border
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: modelData.g
+                                            color: cur ? MeowColors.accent : MeowColors.text
+                                            font.family: T.iconFamily
+                                            font.pixelSize: 15
+                                        }
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: win.st.setQuickGlyph(modelData.g)
+                                        }
                                     }
                                 }
                             }
@@ -508,41 +753,86 @@ PanelWindow {
                     Column {
                         visible: win.section === "theme"
                         width: parent.width
-                        spacing: 10
+                        spacing: 6
 
-                        SectionLabel { text: "matugen templates" }
-                        Repeater {
-                            model: win.st ? win.st.templateList : []
-                            delegate: RowToggle {
-                                required property var modelData
-                                label: modelData.label
-                                desc: "~/" + modelData.out
-                                checked: win.st ? win.st.cfg[modelData.key] === true : false
-                                onToggled: win.st.toggleTemplate(modelData.key)
+                        Group {
+                            title: "palette"
+                            open: true
+                            RowToggle {
+                                label: "auto-apply on wallpaper change"
+                                desc: "re-run matugen when a wallpaper is picked"
+                                checked: win.st ? win.st.autoTheme : true
+                                onToggled: win.st.setAutoTheme(!win.st.autoTheme)
+                            }
+                            Flow {
+                                width: parent.width
+                                spacing: 6
+                                Repeater {
+                                    model: win.st ? win.st.schemes : []
+                                    delegate: Chip {
+                                        required property var modelData
+                                        label: modelData.t
+                                        selected: win.st ? win.st.scheme === modelData.k : false
+                                        onClicked: win.st.setScheme(modelData.k)
+                                    }
+                                }
                             }
                         }
-                        ActionButton {
-                            label: "apply theme"
-                            onClicked: win.st.applyTheme()
-                        }
-                        Text {
-                            width: parent.width
-                            text: win.st ? win.st.themeStatus : ""
-                            color: M.muted
-                            font.family: M.fontMono
-                            font.pixelSize: 10
-                        }
-                        Text {
-                            width: parent.width
-                            text: "source: " + (win.st ? win.st.source : "") + (win.st && win.st.source === "color" ? " " + win.st.color : " " + (win.st ? win.st.wallpaper.split("/").pop() : ""))
-                            color: M.muted
-                            font.family: M.fontMono
-                            font.pixelSize: 10
-                            elide: Text.ElideMiddle
+
+                        Group {
+                            title: "matugen templates"
+                            open: true
+                            Repeater {
+                                model: win.st ? win.st.templateList : []
+                                delegate: RowToggle {
+                                    required property var modelData
+                                    width: 330
+                                    label: modelData.label
+                                    desc: "~/" + modelData.out
+                                    checked: win.st ? win.st.cfg[modelData.key] === true : false
+                                    onToggled: win.st.toggleTemplate(modelData.key)
+                                }
+                            }
+                            Row {
+                                spacing: 8
+                                ActionButton {
+                                    label: "apply theme"
+                                    onClicked: win.st.applyTheme()
+                                }
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: win.st ? win.st.themeStatus : ""
+                                    color: MeowColors.muted
+                                    font.family: M.fontMono
+                                    font.pixelSize: 10
+                                }
+                            }
+                            Text {
+                                width: parent.width
+                                text: "source: " + (win.st && win.st.source === "color" ? "colour " + win.st.color : (win.st ? win.st.wallpaper.split("/").pop() : ""))
+                                color: MeowColors.muted
+                                font.family: M.fontMono
+                                font.pixelSize: 10
+                                elide: Text.ElideMiddle
+                            }
                         }
                     }
                 }
             }
+
+            // ---- file picker (avatar file / wallpaper folder) ----
+            FilePicker {
+                id: picker
+                mode: win.pickerMode
+                title: win.pickerTarget === "avatar" ? "avatar image" : "wallpaper folder"
+                onPicked: function (path) {
+                    if (win.pickerTarget === "avatar") win.st.setAvatar(path)
+                    else if (win.pickerTarget === "wallpaperDir") win.st.setWallpaperDir(path)
+                }
+            }
         }
     }
+
+    property string pickerMode: "file"
+    property string pickerTarget: ""
 }

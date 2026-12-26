@@ -4,6 +4,7 @@ import "../Theme/Tokens.js" as T
 import "../Theme/Meow.js" as M
 import "../Theme/OsEasing.js" as E
 import "../Components"
+import "../Theme"
 
 // Notification card in the Meow Linux look (DESIGN.md): flat ink plate, hairline border, pink accent
 //   plate: surface + 1px border, radius 12; hover: border accent + soft pink glow (like .req-card:hover)
@@ -29,7 +30,7 @@ Item {
     height: Math.max(56, body.implicitHeight + 20)
     Behavior on height { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
 
-    transform: Translate { x: root.dragX }
+    transform: Translate { x: root.dragX - closeOut.value * 14 }
     rotation: Math.min(0, root.dragX * 0.1)
     OsuAnim { id: back; curve: E.outElastic; from: 0; to: 0 }
 
@@ -38,10 +39,16 @@ Item {
     OsuAnim { id: flash; curve: E.outQuart; from: 0; to: 0 }
     OsuAnim { id: lightIn; curve: E.linear; from: 0; to: 1 }
     OsuAnim { id: hoverBg; curve: E.outQuint; from: 0; to: 0 }
+    OsuAnim { id: closeOut; curve: E.outQuad; from: 0; to: 0 }
+    Timer {
+        id: closeTimer
+        interval: 170
+        onTriggered: if (root.st && root.entry) root.st.dismissNote(root.entry)
+    }
     OsuAnim { id: closeBg; curve: E.outQuint; from: 0; to: 0 }
     OsuAnim { id: closeIcon; curve: E.outQuint; from: 0; to: 0 }
 
-    opacity: fadeIn.value
+    opacity: fadeIn.value * (1 - closeOut.value)
 
     Component.onCompleted: {
         fadeIn.jump(1)
@@ -61,7 +68,7 @@ Item {
     Rectangle {
         anchors.fill: plate
         radius: plate.radius
-        color: M.accentFill
+        color: MeowColors.accentFill
         opacity: 0.32 * hoverBg.value
         visible: opacity > 0.002
         layer.enabled: true
@@ -80,7 +87,7 @@ Item {
         width: 4
         height: 16
         radius: 2
-        color: M.accent
+        color: MeowColors.accent
         opacity: lightIn.value
     }
 
@@ -90,15 +97,15 @@ Item {
         width: root.width - 12
         height: root.height
         radius: Math.min(M.radiusS, height / 2)
-        color: hoverBg.value > 0.5 ? M.surface2 : M.surface
+        color: hoverBg.value > 0.5 ? MeowColors.surface2 : MeowColors.surface
         border.width: 1
-        border.color: Qt.rgba(1, 0.42, 0.58, 0.2 + 0.65 * hoverBg.value)   // border -> accent 65% mix
+        border.color: Qt.rgba(MeowColors.accent.r, MeowColors.accent.g, MeowColors.accent.b, 0.25 + 0.6 * hoverBg.value)
         clip: true
 
         // load flash
         Rectangle {
             anchors.fill: parent
-            color: M.text
+            color: MeowColors.text
             opacity: flash.value
         }
 
@@ -109,11 +116,11 @@ Item {
             width: 36
             height: 36
             radius: M.radiusXs + 2
-            color: M.surface2
+            color: MeowColors.surface2
             Text {
                 anchors.centerIn: parent
                 text: "\uf05a"                        // info circle
-                color: hoverBg.value > 0.5 ? M.accent : M.muted
+                color: hoverBg.value > 0.5 ? MeowColors.accent : MeowColors.muted
                 font.family: T.iconFamily
                 font.pixelSize: 15
             }
@@ -125,7 +132,7 @@ Item {
             y: 11
             width: parent.width - 58 - 34
             text: root.entry ? (root.entry.summary + (root.entry.body ? "\n" + root.entry.body : "")) : ""
-            color: M.text
+            color: MeowColors.text
             wrapMode: Text.Wrap
             font.family: M.fontSans
             font.pixelSize: 15
@@ -188,13 +195,13 @@ Item {
                 width: 24
                 height: 24
                 radius: 12
-                color: M.surface2
+                color: MeowColors.surface2
                 opacity: closeBg.value
             }
             Text {
                 anchors.centerIn: parent
                 text: "\uf00c"
-                color: closeIcon.value > 0.5 ? M.accent : M.muted
+                color: closeIcon.value > 0.5 ? MeowColors.accent : MeowColors.muted
                 font.family: T.iconFamily
                 font.pixelSize: 12
             }
@@ -227,7 +234,11 @@ Item {
         }
     }
 
+    property bool closing: false
     function triggerClose() {
-        if (root.st && root.entry) root.st.dismissNote(root.entry)
+        if (root.closing) return
+        root.closing = true
+        closeOut.run(1, 170, E.outQuad)
+        closeTimer.restart()
     }
 }

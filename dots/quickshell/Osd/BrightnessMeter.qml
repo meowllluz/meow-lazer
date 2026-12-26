@@ -4,6 +4,7 @@ import "../Theme/Meow.js" as M
 import "../Theme/Tokens.js" as T
 import "../Theme/OsEasing.js" as E
 import "../Components"
+import "../Theme"
 
 // Brightness OSD meter: same ring language as the volume meters (hairline track, accent arc
 // from the bottom clockwise, value in the middle) with a sun glyph; wheel or drag adjusts.
@@ -54,16 +55,16 @@ Item {
         width: root.circleSize
         height: root.circleSize
         radius: width / 2
-        color: M.surface
+        color: MeowColors.surface
         border.width: 1
-        border.color: M.border
+        border.color: MeowColors.border
     }
 
     Shape {
         width: root.circleSize
         height: root.circleSize
         ShapePath {
-            strokeColor: M.border
+            strokeColor: MeowColors.border
             strokeWidth: Math.max(3, root.rad * 0.035)
             fillColor: "transparent"
             PathAngleArc {
@@ -73,7 +74,7 @@ Item {
             }
         }
         ShapePath {
-            strokeColor: M.accentFill
+            strokeColor: MeowColors.accentFill
             strokeWidth: Math.max(3, root.rad * 0.035)
             fillColor: "transparent"
             PathAngleArc {
@@ -91,14 +92,14 @@ Item {
         width: root.circleSize
         horizontalAlignment: Text.AlignHCenter
         text: "\uf185"                      // sun
-        color: M.accent
+        color: MeowColors.accent
         font.family: T.iconFamily
         font.pixelSize: 16
     }
     Text {
         anchors.centerIn: parent
         text: root.st ? ("" + Math.round(root.st.brightness)) : "0"
-        color: M.text
+        color: MeowColors.text
         font.family: T.defaultFont
         font.pixelSize: Math.round(0.2 * root.circleSize)
         font.bold: true
@@ -109,7 +110,7 @@ Item {
         x: root.circleSize + 12
         anchors.verticalCenter: parent.verticalCenter
         text: "brightness"
-        color: M.muted
+        color: MeowColors.muted
         font.family: M.fontMono
         font.pixelSize: 12
         font.letterSpacing: 0.4

@@ -41,6 +41,7 @@ PanelWindow {
 
         width: 280
         height: card.height + 10
+        Behavior on height { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
 
         OsuAnim { id: out; curve: E.outQuint; from: 0; to: 0 }
         transform: Translate { x: out.value * 320 }
