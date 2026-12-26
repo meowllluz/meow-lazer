@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Widgets
@@ -8,19 +7,22 @@ import "../Theme/Meow.js" as M
 import "../Theme/OsEasing.js" as E
 import "../Components"
 
-// Launcher in the Meow Linux look (DESIGN.md): a line-art drawer attached to the BOTTOM edge,
-// not floating in the middle — it slides up from below (ease-emph), rounded top corners (28),
-// hairline border, ink plate. Every row sits on its own plate (surface + hairline border);
-// the selected row gets the accent border + pink glow (like .req-card:hover on the site).
-// The search field is at the bottom of the panel, always highlighted with the accent border.
+// Bottom-docked launcher drawer, compact line-art (DESIGN.md): ink plate radius 28, hairline
+// border, attached to the bottom edge. Two modes switched with Tab:
+//   apps      — search field is the bottom strip (> prompt), app list above it, one hairline
+//               plate per row, the selected row gets the accent border.
+//   wallpapers- preview of the wallpapers found on disk, left/right arrows cycle, Enter applies
+//               (all monitors or just this one, per the "wallpaper on all monitors" setting).
 PanelWindow {
     id: win
     property var st
 
     readonly property bool open: st ? st.launcherOpen : false
     property bool shown: false
+    property string mode: "apps"          // "apps" | "wallpapers"
     property string query: ""
     property int selected: 0
+    property int wallIndex: 0
 
     visible: shown
     anchors { top: true; left: true; right: true; bottom: true }
@@ -30,6 +32,8 @@ PanelWindow {
     WlrLayershell.namespace: "dots-launcher"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+
+    readonly property string screenName: screen ? screen.name : ""
 
     readonly property var apps: {
         var out = []
@@ -52,6 +56,30 @@ PanelWindow {
         e.execute()
         st.launcherOpen = false
     }
+    function setMode(m) {
+        if (mode === m) return
+        mode = m
+        if (m === "wallpapers") {
+            var ws = st ? st.wallpapers : []
+            var cur = st ? st.wallpaperFor(screenName) : ""
+            var i = ws.indexOf(cur)
+            wallIndex = i >= 0 ? i : 0
+            Qt.callLater(function () { catcher.forceActiveFocus() })
+        } else {
+            Qt.callLater(function () { search.forceActiveFocus() })
+        }
+    }
+    function stepWall(d) {
+        var ws = st ? st.wallpapers : []
+        if (ws.length === 0) return
+        wallIndex = (wallIndex + d + ws.length) % ws.length
+    }
+    function applyWall() {
+        var ws = st ? st.wallpapers : []
+        if (ws.length === 0) return
+        st.applyWallpaper(ws[wallIndex], st.wallpaperAll, screenName)
+        st.launcherOpen = false
+    }
 
     OsuAnim { id: slide; curve: M.easeEmph; from: 0; to: 0 }
     OsuAnim { id: fade; curve: M.easeStd; from: 0; to: 0 }
@@ -62,19 +90,20 @@ PanelWindow {
             hideTimer.stop()
             query = ""
             selected = 0
+            mode = "apps"
             shown = true
-            slide.run(1, 460, M.easeEmph)
-            fade.run(1, 240, M.easeStd)
+            slide.run(1, 420, M.easeEmph)
+            fade.run(1, 220, M.easeStd)
             dim.run(0.5, 300, M.easeStd)
             Qt.callLater(function () { search.forceActiveFocus() })
         } else if (shown) {
-            slide.run(0, 380, M.easeEmph)
-            fade.run(0, 220, M.easeStd)
+            slide.run(0, 340, M.easeEmph)
+            fade.run(0, 200, M.easeStd)
             dim.run(0, 260, M.easeStd)
             hideTimer.restart()
         }
     }
-    Timer { id: hideTimer; interval: 400; onTriggered: win.shown = false }
+    Timer { id: hideTimer; interval: 360; onTriggered: win.shown = false }
     onQueryChanged: selected = 0
     onSelectedChanged: list.positionViewAtIndex(selected, ListView.Contain)
 
@@ -89,99 +118,146 @@ PanelWindow {
             color: "#000000"
             opacity: dim.value
         }
-        // click outside the drawer closes it
         MouseArea {
             anchors.fill: parent
             onClicked: if (win.st) win.st.launcherOpen = false
         }
 
+        // keyboard catcher for the wallpaper mode
+        Item {
+            id: catcher
+            width: 1; height: 1
+            focus: false
+            Keys.onTabPressed: win.setMode("apps")
+            Keys.onLeftPressed: win.stepWall(-1)
+            Keys.onRightPressed: win.stepWall(1)
+            Keys.onReturnPressed: win.applyWall()
+            Keys.onEnterPressed: win.applyWall()
+            Keys.onEscapePressed: win.st.launcherOpen = false
+        }
+
         Rectangle {
             id: panel
-            width: Math.min(760, root.width - 32)
-            height: Math.min(470, root.height - 24)
+            width: 620
+            height: win.mode === "apps" ? 372 : 424
             x: Math.round((root.width - width) / 2)
-            // attached to the bottom: the bottom corners sit outside the screen edge
-            readonly property real sink: 28
+            readonly property real sink: 26
             y: root.height - height + sink + (1 - slide.value) * (height + sink)
             radius: M.radiusL
             color: M.bg
             border.width: 1
             border.color: M.border
             opacity: fade.value
+            Behavior on height { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
 
-            // results (each on its own plate)
+            // ---- mode tabs (top strip) ----
+            Item {
+                id: head
+                x: 26
+                y: 0
+                width: parent.width - 52
+                height: 42
+
+                Row {
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 22
+                    Repeater {
+                        model: [{ k: "apps", t: "apps" }, { k: "wallpapers", t: "wallpapers" }]
+                        delegate: Item {
+                            required property var modelData
+                            width: tabText.implicitWidth
+                            height: 24
+                            Text {
+                                id: tabText
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: modelData.t
+                                color: win.mode === modelData.k ? M.accent : M.muted
+                                font.family: M.fontMono
+                                font.pixelSize: 12
+                            }
+                            Rectangle {
+                                anchors.bottom: parent.bottom
+                                width: parent.width
+                                height: 1
+                                color: M.accent
+                                opacity: win.mode === modelData.k ? 1 : 0
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                anchors.margins: -6
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: win.setMode(modelData.k)
+                            }
+                        }
+                    }
+                }
+                Text {
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "tab"
+                    color: M.muted
+                    font.family: M.fontMono
+                    font.pixelSize: 10
+                }
+            }
+            Rectangle {
+                id: headLine
+                x: 26
+                width: parent.width - 52
+                y: head.y + head.height
+                height: 1
+                color: M.border
+            }
+
+            // =================== apps mode ===================
             ListView {
                 id: list
-                anchors { left: parent.left; right: parent.right; top: parent.top; bottom: searchBox.top }
-                anchors.leftMargin: 22
-                anchors.rightMargin: 22
-                anchors.topMargin: 24
-                anchors.bottomMargin: 14
+                visible: win.mode === "apps"
+                anchors { left: parent.left; right: parent.right; top: headLine.bottom; bottom: searchBox.top }
+                anchors.leftMargin: 26
+                anchors.rightMargin: 26
+                anchors.topMargin: 10
+                anchors.bottomMargin: 10
                 clip: true
                 model: win.apps
                 currentIndex: win.selected
                 boundsBehavior: Flickable.StopAtBounds
-                spacing: 8
+                spacing: 4
 
                 delegate: Item {
                     id: row
                     required property var modelData
                     required property int index
                     width: list.width
-                    height: 54
+                    height: 44
 
                     readonly property bool hi: index === win.selected || mouse.containsMouse
 
-                    OsuAnim { id: hiAnim; curve: M.easeStd; from: 0; to: 0 }
-                    onHiChanged: hiAnim.run(hi ? 1 : 0, hi ? 180 : 300, M.easeStd)
-                    Component.onCompleted: hiAnim.jump(hi ? 1 : 0)
-
-                    // plate under EVERY row, the selected / hovered one gets the accent border + glow
                     Rectangle {
                         anchors.fill: parent
-                        radius: M.radiusS
-                        color: hiAnim.value > 0.5 ? M.surface2 : M.surface
+                        radius: M.radiusXs + 2
+                        color: row.hi ? M.surface2 : M.surface
                         border.width: 1
-                        border.color: Qt.rgba(1, 0.42, 0.58, 0.2 + 0.7 * hiAnim.value)
-                    }
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: M.radiusS
-                        color: M.accentFill
-                        opacity: 0.26 * hiAnim.value
-                        visible: opacity > 0.002
-                        layer.enabled: true
-                        layer.effect: MultiEffect { blurEnabled: true; blur: 1.0; blurMax: 36; autoPaddingEnabled: true }
-                    }
+                        border.color: row.hi ? M.accent : M.border
 
-                    IconImage {
-                        id: appIcon
-                        x: 14
-                        anchors.verticalCenter: parent.verticalCenter
-                        implicitSize: 24
-                        source: row.modelData.icon ? Quickshell.iconPath(row.modelData.icon) : ""
-                    }
-                    Text {
-                        anchors.left: appIcon.right
-                        anchors.leftMargin: 16
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - appIcon.x - appIcon.width - 16 - 64
-                        text: row.modelData.name
-                        color: hiAnim.value > 0.5 ? M.accent : M.text
-                        elide: Text.ElideRight
-                        font.family: M.fontSans
-                        font.pixelSize: 17
-                        font.weight: hiAnim.value > 0.5 ? Font.Medium : Font.Normal
-                    }
-                    Text {
-                        anchors.right: parent.right
-                        anchors.rightMargin: 14
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: row.hi
-                        text: "open"
-                        color: M.accent
-                        font.family: M.fontMono
-                        font.pixelSize: 10
+                        IconImage {
+                            id: appIcon
+                            x: 12
+                            anchors.verticalCenter: parent.verticalCenter
+                            implicitSize: 20
+                            source: row.modelData.icon ? Quickshell.iconPath(row.modelData.icon) : ""
+                        }
+                        Text {
+                            anchors.left: appIcon.right
+                            anchors.leftMargin: 14
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width - appIcon.x - appIcon.width - 14 - 16
+                            text: row.modelData.name
+                            color: row.hi ? M.accent : M.text
+                            elide: Text.ElideRight
+                            font.family: M.fontSans
+                            font.pixelSize: 15
+                        }
                     }
                     MouseArea {
                         id: mouse
@@ -194,36 +270,33 @@ PanelWindow {
                 }
             }
 
-            // search field — bottom of the panel, always accented
-            Rectangle {
+            // bottom strip: search (apps) — accent prompt, hairline underline instead of a box
+            Item {
                 id: searchBox
+                visible: win.mode === "apps"
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                anchors.leftMargin: 22
-                anchors.rightMargin: 22
-                anchors.bottomMargin: 22
-                height: 54
-                radius: M.radiusS
-                color: M.surface
-                border.width: search.activeFocus ? 2 : 1
-                border.color: M.accent
+                anchors.leftMargin: 26
+                anchors.rightMargin: 26
+                anchors.bottomMargin: 14
+                height: 52
 
                 Text {
-                    id: searchGlyph
-                    x: 16
+                    id: prompt
+                    x: 0
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "\uf002"
+                    text: ">"
                     color: M.accent
-                    font.family: T.iconFamily
-                    font.pixelSize: 15
+                    font.family: M.fontMono
+                    font.pixelSize: 17
+                    font.bold: true
                 }
                 TextInput {
                     id: search
-                    anchors { left: searchGlyph.right; right: parent.right; verticalCenter: parent.verticalCenter }
+                    anchors { left: prompt.right; right: parent.right; verticalCenter: parent.verticalCenter }
                     anchors.leftMargin: 12
-                    anchors.rightMargin: 14
                     color: M.text
-                    font.family: M.fontSans
-                    font.pixelSize: 17
+                    font.family: M.fontMono
+                    font.pixelSize: 16
                     selectionColor: M.accentFill
                     selectedTextColor: M.onFill
                     clip: true
@@ -238,10 +311,122 @@ PanelWindow {
                     }
 
                     Keys.onEscapePressed: win.st.launcherOpen = false
+                    Keys.onTabPressed: win.setMode("wallpapers")
                     Keys.onDownPressed: win.selected = Math.min(win.apps.length - 1, win.selected + 1)
                     Keys.onUpPressed: win.selected = Math.max(0, win.selected - 1)
                     Keys.onReturnPressed: win.launch()
                     Keys.onEnterPressed: win.launch()
+                }
+                Rectangle {
+                    anchors.bottom: parent.bottom
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    height: 1
+                    color: search.activeFocus ? M.accent : M.border
+                    Behavior on color { ColorAnimation { duration: 160 } }
+                }
+            }
+
+            // =================== wallpapers mode ===================
+            Item {
+                id: wallPane
+                visible: win.mode === "wallpapers"
+                anchors { left: parent.left; right: parent.right; top: headLine.bottom; bottom: parent.bottom }
+                anchors.leftMargin: 26
+                anchors.rightMargin: 26
+                anchors.topMargin: 12
+                anchors.bottomMargin: 40
+
+                readonly property var ws: win.st ? win.st.wallpapers : []
+                readonly property string cur: ws.length > 0 ? ws[Math.min(win.wallIndex, ws.length - 1)] : ""
+
+                Rectangle {
+                    id: previewFrame
+                    anchors { left: parent.left; right: parent.right; top: parent.top; bottom: hintRow.top }
+                    anchors.bottomMargin: 10
+                    radius: M.radiusS
+                    color: M.surface
+                    border.width: 1
+                    border.color: M.border
+                    clip: true
+
+                    Image {
+                        anchors.fill: parent
+                        anchors.margins: 2
+                        source: wallPane.cur !== "" ? "file://" + wallPane.cur : ""
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        cache: true
+                    }
+                    Text {
+                        anchors.centerIn: parent
+                        visible: wallPane.ws.length === 0
+                        text: "no wallpapers in ~/Pictures"
+                        color: M.muted
+                        font.family: M.fontMono
+                        font.pixelSize: 12
+                    }
+
+                    // arrow buttons
+                    Repeater {
+                        model: [{ d: -1, g: "\uf104" }, { d: 1, g: "\uf105" }]
+                        delegate: Item {
+                            required property var modelData
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.left: modelData.d < 0 ? parent.left : undefined
+                            anchors.right: modelData.d < 0 ? undefined : parent.right
+                            anchors.leftMargin: 10
+                            anchors.rightMargin: 10
+                            width: 34; height: 34
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: M.radiusXs
+                                color: M.bg
+                                border.width: 1
+                                border.color: arrowMa.containsMouse ? M.accent : M.border
+                                opacity: arrowMa.containsMouse ? 0.95 : 0.7
+                            }
+                            Text {
+                                anchors.centerIn: parent
+                                text: modelData.g
+                                color: M.text
+                                font.family: T.iconFamily
+                                font.pixelSize: 14
+                            }
+                            MouseArea {
+                                id: arrowMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: win.stepWall(modelData.d)
+                            }
+                        }
+                    }
+                }
+
+                Item {
+                    id: hintRow
+                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                    height: 28
+
+                    Text {
+                        anchors.left: parent.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: (win.wallIndex + 1) + " / " + wallPane.ws.length + "  ·  " + (wallPane.cur !== "" ? wallPane.cur.split("/").pop() : "")
+                        color: M.text
+                        font.family: M.fontMono
+                        font.pixelSize: 11
+                        elide: Text.ElideMiddle
+                        width: parent.width - 250
+                    }
+                    Text {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "\u2190 \u2192  enter apply  ·  " + (win.st && win.st.wallpaperAll ? "all monitors" : "this monitor")
+                        color: M.muted
+                        font.family: M.fontMono
+                        font.pixelSize: 11
+                    }
                 }
             }
         }

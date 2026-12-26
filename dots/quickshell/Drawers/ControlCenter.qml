@@ -321,6 +321,7 @@ Item {
         property string glyph: ""
         property string label: ""
         property string value: ""
+        property string avatarPath: ""
         property bool lit: false
         property bool expanded: false
         signal clicked()
@@ -352,10 +353,29 @@ Item {
             Text {
                 x: 14
                 y: 12
+                visible: !(tile.avatarPath !== "")
                 text: tile.glyph
                 color: tile.lit || tile.expanded ? M.accent : M.text
                 font.family: T.iconFamily
                 font.pixelSize: 18
+            }
+            Rectangle {
+                x: 14
+                y: 10
+                visible: tile.avatarPath !== ""
+                width: 24
+                height: 24
+                radius: M.radiusXs
+                border.width: 1
+                border.color: tile.lit || tile.expanded ? M.accent : M.border
+                clip: true
+                Image {
+                    anchors.fill: parent
+                    source: tile.avatarPath !== "" ? "file://" + tile.avatarPath : ""
+                    sourceSize: Qt.size(48, 48)
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                }
             }
             Text {
                 x: 14
@@ -606,6 +626,7 @@ Item {
             CcTile {
                 id: quickTile
                 glyph: cc.st ? cc.st.quickGlyph : "\uf0e7"
+                avatarPath: cc.st ? cc.st.avatar : ""
                 label: "quick"
                 onClicked: quickTile.bounce()
             }

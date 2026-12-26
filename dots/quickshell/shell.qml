@@ -7,11 +7,21 @@ import "Drawers"
 import "Player"
 import "Osd"
 import "Notifications"
+import "Wallpaper"
 
 ShellRoot {
     id: root
 
     State { id: shellState }
+
+    Variants {
+        model: Quickshell.screens
+        delegate: Wallpaper {
+            required property var modelData
+            screen: modelData
+            st: shellState
+        }
+    }
 
     Variants {
         model: Quickshell.screens
@@ -29,4 +39,5 @@ ShellRoot {
     Launcher { st: shellState }
     Osd { st: shellState }
     NotificationHost { st: shellState }
+    SunDim { st: shellState }
 }

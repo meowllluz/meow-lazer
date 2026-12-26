@@ -18,10 +18,16 @@ QtObject {
     property var tooltip: null
     function showTooltip(main, sub, x, right) { tooltip = { main: main, sub: sub, x: x, right: right } }
     function hideTooltip() { tooltip = null }
-    // ---- volume OSD (VolumeOverlay.cs) ----
+    // ---- OSD (volume + brightness) ----
     property bool osdVisible: false
-    property int osdPingN: 0            // bumped on every volume change -> restarts the 1s hide timer
+    property int osdPingN: 0            // bumped on every change -> restarts the 1s hide timer
     property string osdSelected: "master"
+    property string osdKind: "volume"   // "volume" | "brightness"
+    function showBrightnessOsd() {
+        osdKind = "brightness"
+        osdVisible = true
+        osdPingN++
+    }
     property real volAccelModifier: 1
     property Timer volAccelReset: Timer { interval: 150; onTriggered: st.volAccelModifier = 1 }
 
@@ -101,7 +107,8 @@ QtObject {
     //   Volume += sign(delta) * max(precision 0.01, |delta * adjust_step 0.01|)
     // VolumeOverlay.Show(): when hidden -> FocusMasterVolume()
     function showVolumeOsd() {
-        if (!osdVisible) osdSelected = "master"
+        osdKind = "volume"
+        if (!osdVisible || osdKind !== "volume") osdSelected = "master"
         osdVisible = true
         osdPingN++
     }
@@ -156,6 +163,104 @@ QtObject {
         function onMutedChanged() { st.showVolumeOsd() }
     }
 
+    // ---- wallpaper (one per monitor when wallpaperAll is off) --------------------------------
+    property var wallpapers: []
+    function refreshWallpapers() { wallProc.running = true }
+    function wallpaperFor(name) {
+        if (!settingsAdapter.wallpaperAll) {
+            try {
+                var m = JSON.parse(settingsAdapter.wallpaperByOutput || "{}")
+                if (m && name && m[name]) return m[name]
+            } catch (e) {}
+        }
+        return settingsAdapter.wallpaper || ""
+    }
+    function applyWallpaper(path, all, screenName) {
+        var every = all === undefined ? settingsAdapter.wallpaperAll : all
+        if (every) {
+            settingsAdapter.wallpaper = path
+        } else if (screenName) {
+            try {
+                var m = JSON.parse(settingsAdapter.wallpaperByOutput || "{}")
+                m[screenName] = path
+                settingsAdapter.wallpaperByOutput = JSON.stringify(m)
+            } catch (e) { settingsAdapter.wallpaper = path }
+        } else settingsAdapter.wallpaper = path
+        save()
+    }
+    function setAvatar(path) { settingsAdapter.avatar = path; save() }
+    function setClockSeconds(v) { settingsAdapter.clockSeconds = v; save() }
+    function setShowStats(v) { settingsAdapter.showStats = v; save() }
+    function setToastMs(v) { settingsAdapter.toastMs = Math.max(500, Math.min(15000, Math.round(v))); save() }
+    function setQuickGlyph(g) { settingsAdapter.quickGlyph = g; save() }
+    function setWallpaperMotion(v) { settingsAdapter.wallpaperMotion = v; save() }
+    function setWallpaperAll(v) { settingsAdapter.wallpaperAll = v; save() }
+    function setBrightness(v) {
+        settingsAdapter.brightness = Math.max(5, Math.min(100, Math.round(v)))
+        save()
+        showBrightnessOsd()
+    }
+    property Process wallProc: Process {
+        command: ["sh", "-c", "find \"$HOME/Pictures\" /usr/share/backgrounds /usr/share/wallpapers -maxdepth 4 -type f \\( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \\) 2>/dev/null | sort"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var ls = text.split("\n")
+                var out = []
+                for (var i = 0; i < ls.length; i++) if (ls[i].trim() !== "") out.push(ls[i].trim())
+                st.wallpapers = out
+            }
+        }
+    }
+    Component.onCompleted: refreshWallpapers()
+
+    // ---- cursor position (Hyprland socket, scripts/hypr-cursor.py) for the wallpaper parallax --
+    readonly property string hyprSig: Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") || ""
+    property real cursorX: 0
+    property real cursorY: 0
+    property Process cursorProc: Process {
+        command: ["python3", "-u", st.shellDir + "/scripts/hypr-cursor.py"]
+        running: st.wallpaperMotion === true && st.hyprSig !== ""
+        stdout: SplitParser {
+            onRead: function (line) {
+                var f = line.trim().split(/\s+/)
+                if (f.length >= 2) {
+                    st.cursorX = parseFloat(f[0])
+                    st.cursorY = parseFloat(f[1])
+                }
+            }
+        }
+    }
+
+    // ---- system counters for the bar (scripts/sysinfo.py, one line per second) --------------
+    property int ramPct: 0
+    property real ramTotal: 0
+    property real ramUsed: 0
+    property int cpuPct: 0
+    property int gpuTemp: 0
+    property int vramUsed: 0
+    property int vramTotal: 0
+    property int batPct: 0
+    property string batStatus: "-"
+    property Process sysInfo: Process {
+        command: ["python3", "-u", st.shellDir + "/scripts/sysinfo.py"]
+        running: true
+        stdout: SplitParser {
+            onRead: function (line) {
+                var f = line.trim().split(/\s+/)
+                if (f.length < 9) return
+                st.ramPct = parseInt(f[0])
+                st.ramTotal = parseFloat(f[1])
+                st.ramUsed = parseFloat(f[2])
+                st.cpuPct = parseInt(f[3])
+                st.gpuTemp = parseInt(f[4])
+                st.vramUsed = parseInt(f[5])
+                st.vramTotal = parseInt(f[6])
+                st.batPct = parseInt(f[7])
+                st.batStatus = f[8]
+            }
+        }
+    }
+
     // ---- paths --------------------------------------------------------------
     readonly property string home: Quickshell.env("HOME")
     readonly property string configDir: (Quickshell.env("XDG_CONFIG_HOME") || (home + "/.config")) + "/dots"
@@ -175,6 +280,13 @@ QtObject {
     readonly property string scheme: settingsAdapter.scheme
     // control center quick tile: any Nerd Font glyph, changeable in settings
     readonly property string quickGlyph: settingsAdapter.quickGlyph
+    readonly property bool wallpaperMotion: settingsAdapter.wallpaperMotion
+    readonly property bool wallpaperAll: settingsAdapter.wallpaperAll
+    readonly property string avatar: settingsAdapter.avatar
+    readonly property bool clockSeconds: settingsAdapter.clockSeconds
+    readonly property bool showStats: settingsAdapter.showStats
+    readonly property int toastMs: settingsAdapter.toastMs
+    readonly property int brightness: settingsAdapter.brightness
 
     property bool themesDirty: false
     property bool themeRunning: false
@@ -278,6 +390,14 @@ QtObject {
             property string mode: "dark"
             property string scheme: "scheme-tonal-spot"
             property string quickGlyph: "\uf0e7"      // bolt (FontAwesome)
+            property bool wallpaperMotion: true        // osu-style parallax wallpaper
+            property bool wallpaperAll: true           // apply wallpapers to every monitor
+            property string wallpaperByOutput: "{}"    // {"DP-2": "/path"} when wallpaperAll is off
+            property string avatar: ""                 // avatar image (bar + control center quick tile)
+            property bool clockSeconds: true           // clock in the bar shows seconds
+            property bool showStats: true              // system counters strip in the bar
+            property int toastMs: 2500                 // how long a toast stays
+            property int brightness: 100               // screen dim level, 10..100
             property bool kitty: true
             property bool gtk3: true
             property bool gtk4: true
@@ -319,6 +439,14 @@ QtObject {
         function volume(notches: real) {
             st.adjustMasterVolume(notches)
         }
+        function setWallpaper(path: string, all: bool) { st.applyWallpaper(path, all, "") }
+        function setAvatar(path: string) { st.setAvatar(path) }
+        function setBrightness(v: real) { st.setBrightness(v) }
+        function brightnessUp() { st.setBrightness(st.brightness + 5) }
+        function brightnessDown() { st.setBrightness(st.brightness - 5) }
+        function setWallpaperMotion(v: bool) { st.setWallpaperMotion(v) }
+        function setWallpaperAll(v: bool) { st.setWallpaperAll(v) }
+        function refreshWallpapers() { st.refreshWallpapers() }
         function testNote(summary: string, body: string) {
             st.addNote({ tracked: true, summary: summary, body: body, appName: "test", urgency: 1, dismiss: function () {} })
         }

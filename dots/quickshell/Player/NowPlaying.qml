@@ -8,20 +8,10 @@ import "../Theme/Tokens.js" as T
 import "../Theme/OsEasing.js" as E
 import "../Components"
 
-// osu.Game/Overlays/NowPlayingOverlay.cs
-//   player_width 400, player_height 130, transition_length 500, progress_height 10,
-//   bottom_black_area_height 55, margin 10; Masking CornerRadius 5; shadow black 0.157 r5.
-//   title: MarqueeContainer TopCentre, Position (0, 40), OsuFont size 25 italics, white;
-//   artist: TopCentre (0, 45), size 15 Bold italics;
-//   controls container: height 55 anchored bottom with Padding.Bottom = progress_height(10):
-//     shuffle (CentreLeft, x = 55/2 = 27.5) / prev, play(Scale 1.4, IconScale 1.4), next (spacing 5) /
-//     playlist (CentreRight, x = -27.5); IconButton 30x30, icon 18;
-//     MusicIconButton: HoverColour YellowDark@0.6, FlashColour Yellow; shuffle yellow when on;
-//   progress bar: Height progress_height/2 = 5, FillColour Yellow, BackgroundColour YellowDarker@0.5;
-//     hover -> ResizeHeightTo(progress_height=10, 500, OutQuint);
-//   background: cover sprite Colour Gray(150) + bottom black area 55 @ Black.Opacity(0.5);
-//   PopIn: FadeIn(500, OutQuint) + dragContainer.ScaleTo(1, 500, OutElasticHalf);
-//   PopOut: FadeOut(500, OutQuint) + ScaleTo(0.9, 500, OutQuint).
+// Now playing card (top-right, 420x148): ink plate, hairline border, cover tile on the left,
+// mono tag, title/artist, hairline progress with accent fill (hover thickens, click seeks),
+// elapsed / total time, controls (shuffle / prev / play / next).
+// PopIn: FadeIn(500) + ScaleTo(1, OutElasticHalf); PopOut: FadeOut(500) + ScaleTo(0.9).
 // Track metadata comes from MPRIS (Quickshell.Services.Mpris); without a player the osu!
 // placeholders "Nothing to play" are shown.
 PanelWindow {
@@ -119,13 +109,14 @@ PanelWindow {
             onClicked: if (win.st) win.st.playerOpen = false
         }
 
-        // dragContainer at Margin 10, anchored top-right, 400 x 130
+        // player card: top-right ink plate with a hairline border (Meow Linux line-art):
+        // cover tile + mono tag + title/artist + hairline progress + controls
         Item {
             id: drag
-            x: parent.width - 400 - 10
-            y: 10
-            width: 400
-            height: 130
+            x: parent.width - width - 14
+            y: 14
+            width: 420
+            height: 148
             opacity: fade.value
             scale: zoom.value
             transformOrigin: Item.Center
@@ -133,144 +124,162 @@ PanelWindow {
             Rectangle {
                 id: playerContainer
                 anchors.fill: parent
-                radius: 5
+                radius: M.radiusM
+                color: M.bg
+                border.width: 1
+                border.color: M.border
                 clip: true
-                color: M.surface
-                border.width: 0
 
-                // cover art (Background: sprite Fill, Colour Gray(150))
-                Image {
-                    anchors.fill: parent
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                    source: win.player && win.player.trackArtUrl ? win.player.trackArtUrl : ""
-                }
-                // Gray(150) multiply: 150/255 = 0.588 -> black overlay 0.412
+                // cover tile (left)
                 Rectangle {
-                    anchors.fill: parent
-                    color: "#000000"
-                    opacity: 0.412
-                }
-                // bottom black area: height 55, Black.Opacity(0.5)
-                Rectangle {
-                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                    height: 55
-                    color: "#80000000"
+                    x: 16
+                    y: 16
+                    width: 96
+                    height: 96
+                    radius: M.radiusS
+                    color: M.surface
+                    border.width: 1
+                    border.color: M.border
+                    clip: true
+                    Image {
+                        anchors.fill: parent
+                        anchors.margins: 1
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        source: win.player && win.player.trackArtUrl ? win.player.trackArtUrl : ""
+                    }
+                    Text {
+                        anchors.centerIn: parent
+                        visible: !(win.player && win.player.trackArtUrl)
+                        text: "\uf075a"
+                        color: M.muted
+                        font.family: T.iconFamily
+                        font.pixelSize: 26
+                    }
                 }
 
-                // title: anchor TopCentre, origin BottomCentre, position (0, 40); 25 italics
+                // text block
+                Text {
+                    x: 128
+                    y: 18
+                    text: "now playing"
+                    color: M.muted
+                    font.family: M.fontMono
+                    font.pixelSize: 10
+                }
                 Text {
                     id: titleText
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: 40 - height
-                    text: win.player && win.player.trackTitle ? win.player.trackTitle : "Nothing to play"
-                    color: "#ffffff"
-                    font.family: win.st ? win.st.font : T.defaultFont
-                    font.pixelSize: 25
-                    font.italic: true
-                }
-                // artist: anchor TopCentre (0, 45); 15 Bold italics
-                Text {
-                    id: artistText
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: 45
-                    text: win.player && win.player.trackArtist ? win.player.trackArtist : "Nothing to play"
-                    color: "#ffffff"
-                    font.family: win.st ? win.st.font : T.defaultFont
-                    font.pixelSize: 15
+                    x: 128
+                    y: 36
+                    width: parent.width - 128 - 16
+                    text: win.player && win.player.trackTitle ? win.player.trackTitle : "nothing to play"
+                    color: M.text
+                    elide: Text.ElideRight
+                    font.family: M.fontSans
+                    font.pixelSize: 19
                     font.bold: true
-                    font.italic: true
+                }
+                Text {
+                    x: 128
+                    y: 62
+                    width: parent.width - 128 - 16
+                    text: win.player && win.player.trackArtist ? win.player.trackArtist : ""
+                    color: M.muted
+                    elide: Text.ElideRight
+                    font.family: M.fontSans
+                    font.pixelSize: 14
                 }
 
-                // controls: 55 high band at the bottom, inner area 45 high (Padding.Bottom = 10)
-                Item {
-                    x: 0
-                    y: 130 - 55
-                    width: 400
-                    height: 45
-
-                    IconButton {
-                        x: 27.5 - 15
-                        y: (45 - 30) / 2
-                        glyph: "\uf074"                     // fa-shuffle
-                        hoverColour: M.a(M.accent, 0.18)
-                        flashColour: M.a(M.accent, 0.35)
-                        iconColour: win.shuffleOn ? M.accent : "#ffffff"
-                        onClicked: {
-                            win.shuffleOn = !win.shuffleOn
-                            if (win.player && win.player.shuffleSupported)
-                                win.player.shuffle = win.shuffleOn
-                        }
-                    }
-                    Row {
-                        x: (400 - 100) / 2
-                        y: (45 - 30) / 2
-                        spacing: 5
-                        IconButton {
-                            glyph: "\uf048"                 // fa-step-backward
-                            hoverColour: M.a(M.accent, 0.18)
-                            flashColour: M.a(M.accent, 0.35)
-                            enabled: win.player !== null
-                            onClicked: if (win.player) win.player.previous()
-                        }
-                        IconButton {
-                            glyph: win.player && win.player.isPlaying ? "\u{f28c}" : "\uf01d"
-                            buttonScale: 1.4
-                            iconScale: 1.4
-                            hoverColour: M.a(M.accent, 0.18)
-                            flashColour: M.a(M.accent, 0.35)
-                            enabled: win.player !== null && win.player.canTogglePlaying
-                            onClicked: if (win.player) win.player.togglePlaying()
-                        }
-                        IconButton {
-                            glyph: "\uf051"                 // fa-step-forward
-                            hoverColour: M.a(M.accent, 0.18)
-                            flashColour: M.a(M.accent, 0.35)
-                            enabled: win.player !== null
-                            onClicked: if (win.player) win.player.next()
-                        }
-                    }
-                    IconButton {
-                        x: 400 - 27.5 - 15
-                        y: (45 - 30) / 2
-                        glyph: "\u{f035c}"                  // md-menu (FontAwesome.Solid.Bars)
-                        hoverColour: M.a(M.accent, 0.18)
-                        flashColour: M.a(M.accent, 0.35)
-                    }
-                }
-
-                // HoverableProgressBar: Height progress_height/2 = 5; hover 500 OutQuint -> 10
+                // progress: hairline track, accent fill, hover thickens, click seeks
                 Item {
                     id: progress
-                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                    height: 5
+                    x: 128
+                    y: 86
+                    width: parent.width - 128 - 16
+                    height: 16
                     readonly property real value: win.player && win.player.length > 0
                         ? Math.max(0, Math.min(1, win.shownPosition / win.player.length)) : 0
 
-                    OsuAnim { id: barHeightAnim; curve: E.outQuint; from: 5; to: 5 }
+                    OsuAnim { id: barHeightAnim; curve: E.outQuint; from: 2; to: 2 }
                     Rectangle {
-                        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width
                         height: barHeightAnim.value
-                        color: M.border      // BackgroundColour YellowDarker.Opacity(0.5)
+                        color: M.border
                         Rectangle {
                             width: parent.width * progress.value
                             height: parent.height
-                            color: M.accent                    // FillColour colours.Yellow
+                            color: M.accentFill
                         }
                     }
                     MouseArea {
                         anchors.fill: parent
-                        anchors.topMargin: -5
                         hoverEnabled: true
-                        onEntered: barHeightAnim.run(10, 500, E.outQuint)
-                        onExited: barHeightAnim.run(5, 500, E.outQuint)
+                        cursorShape: Qt.PointingHandCursor
+                        onEntered: barHeightAnim.run(5, 200, E.outQuint)
+                        onExited: barHeightAnim.run(2, 300, E.outQuint)
                         onPressed: function (mouse) {
                             if (win.player && win.player.canSeek && win.player.length > 0)
                                 win.player.position = (mouse.x / width) * win.player.length
                         }
                     }
                 }
+                Text {
+                    x: 128
+                    y: 102
+                    text: win.fmt(win.shownPosition) + " / " + win.fmt(win.player ? win.player.length : 0)
+                    color: M.muted
+                    font.family: M.fontMono
+                    font.pixelSize: 10
+                }
+
+                // controls
+                Row {
+                    x: 128
+                    y: 116
+                    spacing: 4
+                    IconButton {
+                        glyph: "\uf074"
+                        hoverColour: M.a(M.accent, 0.18)
+                        flashColour: M.a(M.accent, 0.35)
+                        iconColour: win.shuffleOn ? M.accent : M.muted
+                        onClicked: {
+                            win.shuffleOn = !win.shuffleOn
+                            if (win.player && win.player.shuffleSupported)
+                                win.player.shuffle = win.shuffleOn
+                        }
+                    }
+                    IconButton {
+                        glyph: "\uf048"
+                        hoverColour: M.a(M.accent, 0.18)
+                        flashColour: M.a(M.accent, 0.35)
+                        iconColour: M.text
+                        enabled: win.player !== null
+                        onClicked: if (win.player) win.player.previous()
+                    }
+                    IconButton {
+                        glyph: win.player && win.player.isPlaying ? "\u{f28c}" : "\uf01d"
+                        hoverColour: M.a(M.accent, 0.18)
+                        flashColour: M.a(M.accent, 0.35)
+                        iconColour: M.accent
+                        enabled: win.player !== null && win.player.canTogglePlaying
+                        onClicked: if (win.player) win.player.togglePlaying()
+                    }
+                    IconButton {
+                        glyph: "\uf051"
+                        hoverColour: M.a(M.accent, 0.18)
+                        flashColour: M.a(M.accent, 0.35)
+                        iconColour: M.text
+                        enabled: win.player !== null
+                        onClicked: if (win.player) win.player.next()
+                    }
+                }
             }
         }
+    }
+
+    function fmt(sec) {
+        var s = Math.max(0, Math.floor(sec || 0))
+        return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2)
     }
 }

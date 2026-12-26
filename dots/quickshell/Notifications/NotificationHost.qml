@@ -58,7 +58,7 @@ PanelWindow {
 
         Timer {
             id: timer
-            interval: item.entry && item.entry.important ? 12000 : 2500
+            interval: item.entry && item.entry.important ? 12000 : (item.st ? item.st.toastMs : 2500)
             running: true
             onTriggered: {
                 if (hover.hovered) restart()

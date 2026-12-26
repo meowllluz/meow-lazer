@@ -23,7 +23,9 @@ PanelWindow {
     visible: shown
     anchors { left: true; top: true; bottom: true }
     // AutoSize X: the window fits the widest meter label (never narrower than the 300 px background box)
-    readonly property real contentWidth: 14 + col.implicitWidth + 16
+    readonly property bool brightnessMode: st ? st.osdKind === "brightness" : false
+    readonly property real contentWidth: brightnessMode
+        ? 14 + brightMeter.width + 16 : 14 + col.implicitWidth + 16
     implicitWidth: Math.round(Math.max(300, contentWidth) * T.uiScale)
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
@@ -109,8 +111,17 @@ PanelWindow {
             }
         }
 
+        BrightnessMeter {
+            id: brightMeter
+            visible: osd.brightnessMode
+            x: 14
+            anchors.verticalCenter: parent.verticalCenter
+            st: osd.st
+        }
+
         Column {
             id: col
+            visible: !osd.brightnessMode
             x: 14
             anchors.verticalCenter: parent.verticalCenter
             spacing: 10
