@@ -2,139 +2,123 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Services.Notifications
-import "../Theme/Palette.js" as P
 import "../Theme/Tokens.js" as T
 import "../Theme/OsEasing.js" as E
 import "../Components"
 
-// Notification popups, top-right under the bar. Cards are OsuAnimatedButton-shaped
-// (CornerRadius 10, shadow) and fade in 100 OutQuint / out 500 InQuint.
+// osu.Game/Overlays/NotificationOverlayToastTray.cs
+//   the toast tray sits in the overlay column (320 wide, padding 20) at the top right,
+//   behind it a vertical gradient Background6 (#18171c) 0.7 -> 0.5
+//   a toast stays 2500 ms (12000 ms when important), hovering restarts the timer;
+//   when it expires it slides away (600 OutQuint) and lands in the permanent list
 PanelWindow {
     id: host
     property var st
-    property var items: []
+
+    visible: st ? st.toasts.length > 0 : false
+    anchors { top: true; right: true }
+    margins.top: T.barPx + Math.round(10 * T.uiScale)
+    implicitWidth: Math.round(320 * T.uiScale)
+    implicitHeight: Math.round((tray.implicitHeight + 40) * T.uiScale)
+    color: "transparent"
+    exclusionMode: ExclusionMode.Ignore
+    WlrLayershell.namespace: "dots-notifications-toast"
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
     NotificationServer {
         id: server
         bodySupported: true
-        bodyMarkupSupported: false
-        actionsSupported: false
-        keepOnReload: true
         onNotification: function (n) {
-            n.tracked = true
-            host.items = [n].concat(host.items).slice(0, 4)
+            if (host.st) host.st.addNote(n)
         }
     }
 
-    function dismiss(n) {
-        var out = []
-        for (var i = 0; i < host.items.length; i++) if (host.items[i] !== n) out.push(host.items[i])
-        host.items = out
-        n.dismiss()
-    }
+    component ToastItem: Item {
+        id: item
+        property var st: null
+        property var entry: null
+        property bool leaving: false
 
-    visible: items.length > 0
-    color: "transparent"
-    exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.namespace: "dots-notifications"
-    WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+        width: 280
+        height: card.height + 6           // DragContainer padding vertical 3
 
-    anchors { top: true; right: true }
-    margins { top: T.barPx + Math.round(8 * T.uiScale); right: 8 }
-    implicitWidth: 360
-    implicitHeight: column.implicitHeight
+        OsuAnim { id: out; curve: E.outQuint; from: 0; to: 0 }
+        transform: Translate { x: out.value * 320 }
+        opacity: 1 - out.value
 
-    Column {
-        id: column
-        width: parent.width
-        spacing: 8
+        NotificationCard {
+            id: card
+            x: 0
+            y: 3
+            width: item.width
+            st: item.st
+            entry: item.entry
+        }
 
-        Repeater {
-            model: host.items
-            delegate: Rectangle {
-                id: card
-                required property var modelData
-                required property int index
-                width: column.width
-                height: body.implicitHeight + 32
-
-                radius: T.radiusCard
-                color: P.surfaceContainerHigh
-                border.width: 1
-                border.color: P.outlineVariant
-                opacity: 0
-                x: 20
-                Component.onCompleted: {
-                    opacity = 1
-                    x = 0
-                }
-                Behavior on opacity { NumberAnimation { duration: 500; easing.type: Easing.OutQuint } }
-                Behavior on x { NumberAnimation { duration: 500; easing.type: Easing.OutQuint } }
-
-                Timer {
-                    interval: card.modelData.expireTimeout > 0 ? card.modelData.expireTimeout : 5000
-                    running: true
-                    onTriggered: { card.modelData.expire() }
-                }
-                Connections {
-                    target: card.modelData
-                    function onClosed() { host.dismissSilent(card.modelData) }
-                }
-
-                Column {
-                    id: body
-                    anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 14; rightMargin: 14 }
-                    spacing: 2
-                    Text {
-                        width: parent.width - 24
-                        text: (card.modelData.appName || "notification")
-                        color: P.onSurfaceVariant
-                        elide: Text.ElideRight
-                        font.family: host.st ? host.st.font : T.defaultFont
-                        font.pixelSize: 12
-                    }
-                    Text {
-                        width: parent.width - 24
-                        text: card.modelData.summary || ""
-                        color: P.onSurface
-                        elide: Text.ElideRight
-                        font.family: host.st ? host.st.font : T.defaultFont
-                        font.pixelSize: 16
-                        font.bold: true
-                    }
-                    Text {
-                        width: parent.width - 24
-                        visible: (card.modelData.body || "") !== ""
-                        text: card.modelData.body || ""
-                        color: P.onSurfaceVariant
-                        wrapMode: Text.Wrap
-                        maximumLineCount: 3
-                        elide: Text.ElideRight
-                        font.family: host.st ? host.st.font : T.defaultFont
-                        font.pixelSize: 14
-                    }
-                }
-                Text {
-                    anchors { right: parent.right; top: parent.top; margins: 8 }
-                    text: "\uf00d"
-                    color: P.onSurfaceVariant
-                    font.family: T.iconFamily
-                    font.pixelSize: 12
-                    MouseArea {
-                        anchors.fill: parent
-                        anchors.margins: -6
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: host.dismiss(card.modelData)
-                    }
+        Timer {
+            id: timer
+            interval: item.entry && item.entry.important ? 12000 : 2500
+            running: true
+            onTriggered: {
+                if (hover.hovered) restart()
+                else item.runOut()
+            }
+        }
+        HoverHandler {
+            id: hover
+            onHoveredChanged: if (hover.hovered) timer.restart()
+        }
+        Timer {
+            id: leaveTimer
+            interval: 600
+            onTriggered: if (item.st && item.entry) item.st.forwardToast(item.entry)
+        }
+        // card was already dismissed in the tray (check / click) -> drop the row at once
+        Connections {
+            target: item.st
+            function onToastsChanged() {
+                if (!item.leaving && item.entry && item.st.toasts.indexOf(item.entry) < 0
+                    && item.st.notes.indexOf(item.entry) < 0) {
+                    // already gone from the model; nothing to animate
                 }
             }
         }
+        function runOut() {
+            leaving = true
+            out.run(1, 600, E.outQuint)
+            leaveTimer.restart()
+        }
     }
 
-    function dismissSilent(n) {
-        var out = []
-        for (var i = 0; i < host.items.length; i++) if (host.items[i] !== n) out.push(host.items[i])
-        host.items = out
+    Item {
+        width: host.width / T.uiScale
+        height: host.height / T.uiScale
+        transform: Scale { origin.x: 0; origin.y: 0; xScale: T.uiScale; yScale: T.uiScale }
+
+        Rectangle {
+            anchors.fill: parent
+            gradient: Gradient {
+                orientation: Gradient.Vertical
+                GradientStop { position: 0.0; color: "#b318171c" }   // Background6 @ 0.7
+                GradientStop { position: 1.0; color: "#8018171c" }   // Background6 @ 0.5
+            }
+        }
+
+        Column {
+            id: tray
+            x: 20
+            y: 20
+            width: 280
+            spacing: 0
+
+            Repeater {
+                model: host.st ? host.st.toasts : []
+                delegate: ToastItem {
+                    st: host.st
+                    entry: modelData
+                }
+            }
+        }
     }
 }

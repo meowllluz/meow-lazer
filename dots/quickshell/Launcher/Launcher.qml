@@ -2,35 +2,37 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Widgets
-import "../Theme/Palette.js" as P
 import "../Theme/Tokens.js" as T
 import "../Theme/OsEasing.js" as E
 import "../Components"
 
-// osu!-lazer styled launcher: search box (OsuTextBox: 40 high, radius 5) and a
-// DrawableOsuMenuItem-style list (hover = bold crossfade 80ms OutQuint).
+// Launcher in the osu!lazer design language (layout in osu 40 px units, scaled by T.uiScale):
+//   blocking overlay: dim = OsuGame.cs updateBlockingOverlayFade Gray(0.5f), 500 OutQuint
+//   centered panel 720x520, Background4 (#302e38), CornerRadius 5 (OsuTextBox radius)
+//   PopIn: MoveToY(0, 600, OutQuint) from above + FadeTo(1, 300, OutQuint)  (SettingsPanel.cs curves)
+//   PopOut: MoveToY(-height, 600, OutQuint) + FadeTo(0, 300, OutQuint)
+//   OsuTextBox: height 40, CornerRadius 5, Background5 (#24222a) -> focused Background4,
+//     border Highlight1 (#8c66ff); placeholder Foreground1 (#948fa3); text 16 white
+//   DrawableOsuMenuItem: TEXT_SIZE 17, MARGIN_HORIZONTAL 10, MARGIN_VERTICAL 4,
+//     hover BackgroundColourHover #172023, Highlighted text #ffcc22, bold crossfade 80 OutQuint
 PanelWindow {
     id: win
     property var st
+
+    readonly property bool open: st ? st.launcherOpen : false
+    property bool shown: false
     property string query: ""
     property int selected: 0
 
-    visible: st.launcherOpen
+    visible: shown
+    anchors { top: true; left: true; right: true; bottom: true }
+    margins.top: T.barPx
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "dots-launcher"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: win.visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-    anchors { top: true; left: true; right: true }
-    margins {
-        top: T.barPx + Math.round(10 * T.uiScale)
-        left: Math.max(0, Math.round((screen.width - 560) / 2))
-        right: Math.max(0, Math.round((screen.width - 560) / 2))
-    }
-    implicitHeight: 460
-
-    // filtered applications
     readonly property var apps: {
         var out = []
         var all = DesktopEntries.applications.values
@@ -46,11 +48,6 @@ PanelWindow {
         return out
     }
 
-    function open() {
-        query = ""
-        selected = 0
-        Qt.callLater(function () { search.forceActiveFocus() })
-    }
     function launch() {
         var e = apps[selected]
         if (!e) return
@@ -58,154 +55,165 @@ PanelWindow {
         st.launcherOpen = false
     }
 
-    Connections {
-        target: win
-        function onVisibleChanged() { if (win.visible) win.open() }
-    }
-    onQueryChanged: { selected = 0 }
+    OsuAnim { id: slide; curve: E.outQuint; from: 0; to: 0 }
+    OsuAnim { id: fade; curve: E.outQuint; from: 0; to: 0 }
+    OsuAnim { id: dim; curve: E.outQuint; from: 0; to: 0 }
 
-    Rectangle {
-        anchors.fill: parent
-        radius: T.radiusCard
-        color: P.surfaceContainer
-        border.width: 1
-        border.color: P.outlineVariant
-
-        // fade/slide in (WaveOverlayContainer: FadeIn 100 OutQuint)
-        opacity: win.visible ? 1 : 0
-        y: win.visible ? 0 : -12
-        Behavior on opacity { NumberAnimation { duration: 100; easing.type: Easing.OutQuint } }
-        Behavior on y { NumberAnimation { duration: 300; easing.type: Easing.OutQuint } }
-
-        Text {
-            id: title
-            anchors { left: parent.left; top: parent.top; margins: 16 }
-            text: "home"
-            color: P.onSurface
-            font.family: win.st ? win.st.font : T.defaultFont
-            font.pixelSize: T.fontSizeTitle
-            font.bold: true
+    onOpenChanged: {
+        if (open) {
+            hideTimer.stop()
+            query = ""
+            selected = 0
+            shown = true
+            slide.run(1, 600, E.outQuint)
+            fade.run(1, 300, E.outQuint)
+            dim.run(0.5, 500, E.outQuint)
+            Qt.callLater(function () { search.forceActiveFocus() })
+        } else if (shown) {
+            slide.run(0, 600, E.outQuint)
+            fade.run(0, 300, E.outQuint)
+            dim.run(0, 500, E.outQuint)
+            hideTimer.restart()
         }
-        Text {
-            id: subtitle
-            anchors { left: title.left; top: title.bottom; leftMargin: 2 }
-            text: "return to the main menu"
-            color: P.onSurfaceVariant
-            font.family: win.st ? win.st.font : T.defaultFont
-            font.pixelSize: T.fontSizeCaption
+    }
+    Timer { id: hideTimer; interval: 640; onTriggered: win.shown = false }
+    onQueryChanged: selected = 0
+
+    Item {
+        id: root
+        width: win.width / T.uiScale
+        height: win.height / T.uiScale
+        transform: Scale { origin.x: 0; origin.y: 0; xScale: T.uiScale; yScale: T.uiScale }
+
+        Rectangle {
+            anchors.fill: parent
+            color: "#000000"
+            opacity: dim.value
+        }
+        // click on the desktop / another window closes the launcher
+        MouseArea {
+            anchors.fill: parent
+            onClicked: if (win.st) win.st.launcherOpen = false
         }
 
         Rectangle {
-            id: searchBox
-            anchors { left: parent.left; right: parent.right; top: subtitle.bottom; leftMargin: 16; rightMargin: 16; topMargin: 12 }
-            height: T.buttonHeight
-            radius: T.radiusField
-            color: P.surfaceContainerHigh
-            border.width: search.activeFocus ? 1 : 0
-            border.color: P.primary
+            id: panel
+            width: 720
+            height: Math.min(520, root.height - 16)
+            readonly property real baseY: Math.round((root.height - height) / 2)
+            x: Math.round((root.width - width) / 2)
+            y: baseY - (1 - slide.value) * (baseY + height)
+            radius: 5
+            color: "#302e38"
+            opacity: fade.value
 
-            TextInput {
-                id: search
-                anchors { left: parent.left; right: icon.left; verticalCenter: parent.verticalCenter }
-                anchors.leftMargin: 14
-                anchors.rightMargin: 8
-                color: P.onSurface
-                font.family: win.st ? win.st.font : T.defaultFont
-                font.pixelSize: 16
-                selectionColor: P.primary
-                selectedTextColor: P.onPrimary
+            // search box — OsuTextBox
+            Rectangle {
+                id: searchBox
+                x: 20; y: 20
+                width: parent.width - 40
+                height: 40
+                radius: 5
+                color: search.activeFocus ? "#302e38" : "#24222a"
+                border.width: search.activeFocus ? 2 : 0
+                border.color: "#8c66ff"
+                Behavior on color { ColorAnimation { duration: 100; easing.type: Easing.OutQuint } }
+
+                TextInput {
+                    id: search
+                    anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 10
+                    color: "#ffffff"
+                    font.family: win.st ? win.st.font : T.defaultFont
+                    font.pixelSize: 16
+                    selectionColor: "#8c66ff"
+                    selectedTextColor: "#ffffff"
+                    clip: true
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: search.text === ""
+                        text: "type to search"
+                        color: "#948fa3"      // Foreground1
+                        font.family: win.st ? win.st.font : T.defaultFont
+                        font.pixelSize: 16
+                    }
+
+                    Keys.onEscapePressed: win.st.launcherOpen = false
+                    Keys.onDownPressed: win.selected = Math.min(win.apps.length - 1, win.selected + 1)
+                    Keys.onUpPressed: win.selected = Math.max(0, win.selected - 1)
+                    Keys.onReturnPressed: win.launch()
+                    Keys.onEnterPressed: win.launch()
+                }
+            }
+
+            ListView {
+                id: list
+                anchors { left: parent.left; right: parent.right; top: searchBox.bottom; bottom: parent.bottom }
+                anchors.leftMargin: 20
+                anchors.rightMargin: 20
+                anchors.topMargin: 10
+                anchors.bottomMargin: 12
                 clip: true
+                model: win.apps
+                currentIndex: win.selected
+                boundsBehavior: Flickable.StopAtBounds
+                spacing: 0
 
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: search.text === ""
-                    text: "type to search"
-                    color: P.onSurfaceVariant
-                    font.family: win.st ? win.st.font : T.defaultFont
-                    font.pixelSize: 16
-                }
+                delegate: Item {
+                    id: row
+                    required property var modelData
+                    required property int index
+                    width: list.width
+                    height: 17 + 4 * 2      // TEXT_SIZE + MARGIN_VERTICAL * 2
 
-                Keys.onEscapePressed: win.st.launcherOpen = false
-                Keys.onDownPressed: { win.selected = Math.min(win.apps.length - 1, win.selected + 1) }
-                Keys.onUpPressed: { win.selected = Math.max(0, win.selected - 1) }
-                Keys.onReturnPressed: win.launch()
-                Keys.onEnterPressed: win.launch()
-            }
-            Text {
-                id: icon
-                anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                text: "\uf002"
-                color: P.onSurfaceVariant
-                font.family: T.iconFamily
-                font.pixelSize: T.iconSize
-            }
-        }
+                    readonly property bool hi: index === win.selected || mouse.containsMouse
 
-        ListView {
-            id: list
-            anchors { left: parent.left; right: parent.right; top: searchBox.bottom; bottom: parent.bottom }
-            anchors.leftMargin: 8; anchors.rightMargin: 8; anchors.topMargin: 10; anchors.bottomMargin: 26
-            clip: true
-            model: win.apps
-            currentIndex: win.selected
-            spacing: 2
-            boundsBehavior: Flickable.StopAtBounds
+                    OsuAnim { id: boldIn; curve: E.outQuint; from: 0; to: 0 }
+                    onHiChanged: boldIn.run(hi ? 1 : 0, 80, E.outQuint)
+                    Component.onCompleted: boldIn.jump(hi ? 1 : 0)
 
-            delegate: Item {
-                id: row
-                required property var modelData
-                required property int index
-                width: list.width
-                height: T.buttonHeight
-
-                readonly property bool hovered: mouse.containsMouse
-                readonly property bool current: index === win.selected
-
-                Rectangle {
-                    anchors.fill: parent
-                    radius: T.radius
-                    color: row.hovered || row.current ? P.a(row.current ? P.primary : P.onSurface, 0.12) : "transparent"
-                    Behavior on color { ColorAnimation { duration: 80; easing.type: Easing.OutQuint } }
-                }
-                IconImage {
-                    id: appIcon
-                    x: 12
-                    anchors.verticalCenter: parent.verticalCenter
-                    implicitSize: 22
-                    source: row.modelData.icon ? Quickshell.iconPath(row.modelData.icon) : ""
-                }
-                Text {
-                    anchors { left: appIcon.right; leftMargin: 12; verticalCenter: parent.verticalCenter }
-                    text: row.modelData.name
-                    color: row.current ? P.osuYellow : (row.hovered ? P.onSurface : P.onSurfaceVariant)
-                    font.family: win.st ? win.st.font : T.defaultFont
-                    font.pixelSize: 16
-                    font.bold: row.hovered || row.current
-                }
-                Text {
-                    anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
-                    text: row.modelData.genericName || ""
-                    color: P.onSurfaceVariant
-                    opacity: 0.7
-                    font.family: win.st ? win.st.font : T.defaultFont
-                    font.pixelSize: 12
-                }
-                MouseArea {
-                    id: mouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    onClicked: { win.selected = row.index; win.launch() }
+                    Rectangle {
+                        anchors.fill: parent
+                        color: "#172023"    // BackgroundColourHover
+                        visible: row.hi
+                    }
+                    IconImage {
+                        id: appIcon
+                        x: 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        implicitSize: 17
+                        source: row.modelData.icon ? Quickshell.iconPath(row.modelData.icon) : ""
+                    }
+                    Text {
+                        x: 10 + 17 + 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: row.modelData.name
+                        color: "#ffffff"
+                        opacity: 1 - boldIn.value
+                        font.family: win.st ? win.st.font : T.defaultFont
+                        font.pixelSize: 17
+                    }
+                    Text {
+                        x: 10 + 17 + 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: row.modelData.name
+                        color: "#ffcc22"    // Highlighted
+                        opacity: boldIn.value
+                        font.family: win.st ? win.st.font : T.defaultFont
+                        font.pixelSize: 17
+                        font.bold: true
+                    }
+                    MouseArea {
+                        id: mouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onEntered: win.selected = row.index
+                        onClicked: { win.selected = row.index; win.launch() }
+                    }
                 }
             }
-        }
-
-        Text {
-            anchors { right: parent.right; bottom: parent.bottom; margins: 12 }
-            text: "↑↓  enter  esc"
-            color: P.onSurfaceVariant
-            font.family: T.iconFamily
-            font.pixelSize: 12
-            opacity: 0.8
         }
     }
 }

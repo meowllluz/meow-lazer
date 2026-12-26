@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.Pipewire
 
 // Global state of the shell (instantiated once in shell.qml and passed to every
 // window as `st`). Also owns settings.json and the matugen theme pipeline.
@@ -13,14 +14,90 @@ QtObject {
     property bool notificationsOpen: false
     property bool playerOpen: false
     property bool barHovered: false
-    property int unread: 0
     readonly property string userName: Quickshell.env("USER") || "Guest"
     property var tooltip: null
     function showTooltip(main, sub, x, right) { tooltip = { main: main, sub: sub, x: x, right: right } }
     function hideTooltip() { tooltip = null }
+    // ---- volume OSD (VolumeOverlay.cs) ----
     property bool osdVisible: false
-    property string osdGlyph: "\uf028"
-    property real osdValue: 0
+    property int osdPingN: 0            // bumped on every volume change -> restarts the 1s hide timer
+    property string osdSelected: "master"
+    property real volAccelModifier: 1
+    property Timer volAccelReset: Timer { interval: 150; onTriggered: st.volAccelModifier = 1 }
+
+    // ---- notifications (NotificationOverlay.cs model) ------------------------
+    property var notes: []     // permanent list: { n, summary, body, appName, read, important }
+    property var toasts: []    // toast tray: same entries
+    property int unread: 0
+
+    function recount() {
+        var c = toasts.length
+        for (var i = 0; i < notes.length; i++) if (!notes[i].read) c++
+        unread = c
+    }
+    function addNote(n) {
+        n.tracked = true
+        var e = { n: n, summary: n.summary || "", body: n.body || "", appName: n.appName || "", read: false, important: n.urgency === 2 }
+        if (notificationsOpen) notes = [e].concat(notes)
+        else toasts = [e].concat(toasts)
+        recount()
+    }
+    function flushToasts() {          // NotificationOverlay.PopIn -> toastTray.FlushAllToasts(true)
+        if (toasts.length === 0) return
+        notes = toasts.concat(notes)
+        toasts = []
+        recount()
+    }
+    function forwardToast(e) {        // toast timed out or hovered-away -> permanent store
+        var nt = []
+        for (var i = 0; i < toasts.length; i++) if (toasts[i] !== e) nt.push(toasts[i])
+        toasts = nt
+        notes = [e].concat(notes)
+        recount()
+    }
+    function markAllRead() {          // NotificationOverlay.PopOut -> markAllRead()
+        for (var i = 0; i < notes.length; i++) notes[i].read = true
+        toasts = []
+        notes = notes.slice()
+        recount()
+    }
+    function dropNote(e) {
+        notes = notes.filter(function (x) { return x !== e })
+        toasts = toasts.filter(function (x) { return x !== e })
+        recount()
+    }
+    function dismissNote(e) {
+        dropNote(e)
+        if (e.n) { try { e.n.dismiss() } catch (err) {} }
+    }
+    function clearAllNotes() {        // section ClearAllButton
+        var copy = notes
+        notes = []
+        for (var i = 0; i < copy.length; i++) if (copy[i].n) { try { copy[i].n.dismiss() } catch (err) {} }
+        recount()
+    }
+
+    // ---- volume adjustment (VolumeMeter.adjust / ToolbarMusicButton.OnScroll) --
+    //   delta *= accelerationModifier (x1.8 per scroll, max 5, resets after 150 ms)
+    //   Volume += sign(delta) * max(precision 0.01, |delta * adjust_step 0.01|)
+    function adjustNodeVolume(node, notches) {
+        if (!node || !node.audio || notches === 0) return
+        volAccelReset.restart()
+        var delta = notches * volAccelModifier
+        volAccelModifier = Math.min(5, volAccelModifier * 1.8)
+        var cur = node.audio.volume
+        var step = Math.max(0.01, Math.abs(delta * 0.01))
+        node.audio.volume = Math.max(0, Math.min(1, cur + (delta > 0 ? step : -step)))
+    }
+    // ToolbarMusicButton.focusForAdjustment(): FocusMasterVolume() + expandVolumeBarTemporarily()
+    function adjustMasterVolume(notches) {
+        var sink = Pipewire.defaultAudioSink
+        if (!sink || !sink.audio) return
+        adjustNodeVolume(sink, notches)
+        if (!osdVisible) osdSelected = "master"
+        osdVisible = true
+        osdPingN++
+    }
 
     // ---- paths --------------------------------------------------------------
     readonly property string home: Quickshell.env("HOME")
@@ -72,15 +149,20 @@ QtObject {
         var was = (name === "settings" && settingsOpen)
                   || (name === "notifications" && notificationsOpen)
                   || (name === "player" && playerOpen)
+        if (notificationsOpen && name !== "notifications") markAllRead()
         settingsOpen = false
         notificationsOpen = false
         playerOpen = false
-        if (was) return
+        if (was) {
+            if (name === "notifications") markAllRead()
+            return
+        }
         if (name === "settings") settingsOpen = true
-        else if (name === "notifications") notificationsOpen = true
+        else if (name === "notifications") { flushToasts(); notificationsOpen = true }
         else if (name === "player") playerOpen = true
     }
     function openLauncher() {
+        if (notificationsOpen) markAllRead()
         settingsOpen = false
         notificationsOpen = false
         playerOpen = false
@@ -170,9 +252,15 @@ QtObject {
         function setBarHover(v: bool) { st.barHovered = v }
         function tooltip(main: string, sub: string, x: real, right: bool) { st.showTooltip(main, sub, x, right) }
         function tooltipMain(main: string, sub: string) { st.showTooltip(main, sub, 300, false) }
-        function osd(value: real) {
-            st.osdValue = value
+        function osd() {
             st.osdVisible = true
+            st.osdPingN++
+        }
+        function volume(notches: real) {
+            st.adjustMasterVolume(notches)
+        }
+        function testNote(summary: string, body: string) {
+            st.addNote({ tracked: true, summary: summary, body: body, appName: "test", urgency: 1, dismiss: function () {} })
         }
     }
 

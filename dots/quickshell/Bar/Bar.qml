@@ -218,23 +218,47 @@ PanelWindow {
                     font.family: T.iconFamily
                     font.pixelSize: T.iconSize
                 }
+                // volumeDisplay: CircularContainer 3x20 (Margin left 7.5 right 2.5);
+                // volumeBar: ResizeHeightTo(volume, 200, OutQuint) on change;
+                // expandVolumeBarTemporarily: ResizeWidthTo(6, 500, OutQuint), back to 3 after 1000 ms.
                 Item {
+                    id: volumeDisplay
                     x: 10 + 20 + 7.5
                     y: (T.barHeight - 20) / 2
-                    width: 3
+                    width: expandAnim.value
                     height: 20
+
                     readonly property real vol: Pipewire.defaultAudioSink && Pipewire.defaultAudioSink.audio
                         ? Math.max(0, Math.min(1, Pipewire.defaultAudioSink.audio.volume)) : 0
+                    onVolChanged: fillAnim.run(vol, 200, E.outQuint)
+
+                    OsuAnim { id: fillAnim; curve: E.outQuint; from: 0; to: 0 }
+                    OsuAnim { id: expandAnim; curve: E.outQuint; from: 3; to: 3 }
+
                     Rectangle {
                         anchors.fill: parent
-                        radius: 1.5
+                        radius: width / 2
                         color: "#40ffffff"        // Color4.White.Opacity(0.25f)
                     }
                     Rectangle {
                         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                        height: parent.height * parent.vol
-                        radius: 1.5
+                        height: parent.height * fillAnim.value
+                        radius: width / 2
                         color: "#ffffff"
+                    }
+                    Component.onCompleted: fillAnim.jump(vol)
+
+                    // ToolbarMusicButton.OnScroll: adjust the master volume, focus it and
+                    // expand the volume bar for a second.
+                    WheelHandler {
+                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                        onWheel: function (event) {
+                            if (event.angleDelta.y === 0) return
+                            if (bar.st) bar.st.adjustMasterVolume(event.angleDelta.y / 120)
+                            expandAnim.run(6, 500, E.outQuint)
+                            expandTimer.restart()
+                            event.accepted = true
+                        }
                     }
                 }
             }
@@ -364,6 +388,11 @@ PanelWindow {
         }
     }
 
+    Timer {
+        id: expandTimer
+        interval: 1000
+        onTriggered: expandAnim.run(3, 500, E.outQuint)
+    }
     onActiveIndexChanged: selector.placeLine()
     Component.onCompleted: selector.placeLine()
 

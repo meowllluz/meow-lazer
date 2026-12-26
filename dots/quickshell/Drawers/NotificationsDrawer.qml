@@ -1,20 +1,37 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
-import "../Theme/OsColors.js" as Os
 import "../Theme/Tokens.js" as T
 import "../Theme/OsEasing.js" as E
 import "../Components"
+import "../Notifications"
 
-// Notifications drawer — same slide/fade curves as the settings overlay
-// (SettingsPanel.cs: 600 OutQuint slide, 300 OutQuint fade). Content is a stub for now;
-// the unread badge on the toolbar bell is wired to st.unread (stays empty until real
-// notifications are implemented).
+// osu.Game/Overlays/NotificationOverlay.cs + NotificationSection.cs
+//   WIDTH 320, full height, slides in from the RIGHT edge:
+//     PopIn:  MoveToX(0, 600, OutQuint)  + content FadeTo(1, 300, OutQuint)
+//     PopOut: MoveToX(320, 600, OutQuint) + content FadeTo(0, 300, OutQuint) -> markAllRead()
+//   Background4 (#302e38); section padding top 10 bottom 5 left/right 20; header row:
+//     title BOLD 16 uppercase + count Yellow bold, ClearAllButton "CLEAR ALL" on the right, margin bottom 5
+//   blocking overlay -> dim: OsuGame.cs updateBlockingOverlayFade Gray(0.5f) 500 OutQuint
 PanelWindow {
     id: win
     property var st
+
     readonly property bool open: st ? st.notificationsOpen : false
     property bool shown: false
+
+    visible: shown
+    anchors { top: true; left: true; right: true; bottom: true }
+    margins.top: T.barPx
+    color: "transparent"
+    exclusionMode: ExclusionMode.Ignore
+    WlrLayershell.namespace: "dots-notifications"
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+
+    OsuAnim { id: slide; curve: E.outQuint; from: 0; to: 0 }
+    OsuAnim { id: fade; curve: E.outQuint; from: 0; to: 0 }
+    OsuAnim { id: dim; curve: E.outQuint; from: 0; to: 0 }
 
     onOpenChanged: {
         if (open) {
@@ -30,69 +47,106 @@ PanelWindow {
             hideTimer.restart()
         }
     }
-    visible: shown
-    color: "transparent"
-    exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.namespace: "dots-notifications-drawer"
-    WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-    anchors { top: true; left: true; right: true; bottom: true }
-    margins.top: T.barPx
-
-    OsuAnim { id: slide; curve: E.outQuint; to: 0; from: 0 }
-    OsuAnim { id: fade; curve: E.outQuint; to: 0; from: 0 }
-    // OsuGame.cs updateBlockingOverlayFade(): ScreenContainer.FadeColour(
-    //     visibleBlockingOverlays.Any() ? OsuColour.Gray(0.5f) : White, 500, OutQuint)
-    // Gray(0.5f) == black at 50% alpha; the screen behind a blocking overlay dims in 500 OutQuint.
-    OsuAnim { id: dim; curve: E.outQuint; to: 0; from: 0 }
-    Rectangle {
-        anchors.fill: parent
-        color: "#000000"
-        opacity: dim.value
-    }
     Timer { id: hideTimer; interval: 640; onTriggered: win.shown = false }
 
     Item {
+        id: root
         width: win.width / T.uiScale
         height: win.height / T.uiScale
         transform: Scale { origin.x: 0; origin.y: 0; xScale: T.uiScale; yScale: T.uiScale }
 
+        Rectangle {
+            anchors.fill: parent
+            color: "#000000"
+            opacity: dim.value
+        }
         MouseArea {
             anchors.fill: parent
-            onClicked: if (win.st) win.st.notificationsOpen = false
+            onClicked: if (win.st) win.st.toggleOverlay("notifications")
         }
 
         Rectangle {
-            width: 400
-            height: parent.height
-            color: Os.ovBg4
-            x: -400 * (1 - slide.value)
-            opacity: fade.value
+            id: panel
+            x: root.width - 320 * slide.value
+            width: 320
+            height: root.height
+            color: "#302e38"                       // Background4 (Purple)
 
-            Text {
-                x: 20
-                y: 20
-                text: "notifications"
-                color: "#ffffff"
-                font.family: win.st ? win.st.font : T.defaultFont
-                font.pixelSize: 32
-                font.bold: true
-            }
-            Text {
-                x: 22
-                y: 64
-                text: "waiting for 'ya"
-                color: Os.ovForeground1
-                font.family: win.st ? win.st.font : T.defaultFont
-                font.pixelSize: 15
-            }
-            Text {
-                x: 22
-                y: 116
-                text: "Nothing here yet."
-                color: Os.ovLight3
-                font.family: win.st ? win.st.font : T.defaultFont
-                font.pixelSize: 16
+            opacity: fade.value
+            transform: Translate { y: (1 - slide.value) * 0 }  // vertical position is pinned; motion is horizontal
+
+            Flickable {
+                anchors.fill: parent
+                contentHeight: col.implicitHeight + 15
+                clip: true
+                interactive: contentHeight > height
+                boundsBehavior: Flickable.StopAtBounds
+
+                Column {
+                    id: col
+                    x: 20
+                    y: 10
+                    width: 280
+                    spacing: 0
+
+                    // section header (NotificationSection)
+                    Item {
+                        width: parent.width
+                        height: 22 + 5
+                        visible: win.st ? win.st.notes.length > 0 : false
+
+                        Text {
+                            id: secTitle
+                            x: 0; y: 0
+                            text: "NOTIFICATIONS"    // AccountsStrings.NotificationsTitle, uppercase
+                            color: "#ffffff"
+                            font.family: win.st ? win.st.font : T.defaultFont
+                            font.pixelSize: 16
+                            font.bold: true
+                        }
+                        Text {
+                            x: secTitle.implicitWidth + 5
+                            anchors.baseline: secTitle.baseline
+                            text: win.st ? ("" + win.st.notes.length) : "0"
+                            color: "#ffcc22"         // OsuColour.Yellow
+                            font.family: win.st ? win.st.font : T.defaultFont
+                            font.pixelSize: 16
+                            font.bold: true
+                        }
+                        Text {
+                            id: clearAll
+                            anchors.right: parent.right
+                            anchors.baseline: secTitle.baseline
+                            text: "CLEAR ALL"        // NotificationsStrings.ClearAll, uppercase
+                            color: clearMouse.containsMouse ? "#ffcc22" : "#ffffff"
+                            font.family: win.st ? win.st.font : T.defaultFont
+                            font.pixelSize: 16
+                            MouseArea {
+                                id: clearMouse
+                                anchors.fill: parent
+                                anchors.margins: -4
+                                hoverEnabled: true
+                                onClicked: if (win.st) win.st.clearAllNotes()
+                            }
+                        }
+                    }
+
+                    Repeater {
+                        model: win.st ? win.st.notes : []
+                        delegate: Item {
+                            required property var modelData
+                            width: 280
+                            height: card.height + 6
+                            NotificationCard {
+                                id: card
+                                y: 3
+                                width: 280
+                                st: win.st
+                                entry: modelData
+                            }
+                        }
+                    }
+                }
             }
         }
     }
