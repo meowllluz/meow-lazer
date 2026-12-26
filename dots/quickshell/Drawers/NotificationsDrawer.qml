@@ -18,12 +18,15 @@ PanelWindow {
 
     onOpenChanged: {
         if (open) {
+            hideTimer.stop()
             shown = true
             slide.run(1, 600, E.outQuint)
             fade.run(1, 300, E.outQuint)
+            dim.run(0.5, 500, E.outQuint)
         } else if (shown) {
             slide.run(0, 600, E.outQuint)
             fade.run(0, 300, E.outQuint)
+            dim.run(0, 500, E.outQuint)
             hideTimer.restart()
         }
     }
@@ -38,6 +41,15 @@ PanelWindow {
 
     OsuAnim { id: slide; curve: E.outQuint; to: 0; from: 0 }
     OsuAnim { id: fade; curve: E.outQuint; to: 0; from: 0 }
+    // OsuGame.cs updateBlockingOverlayFade(): ScreenContainer.FadeColour(
+    //     visibleBlockingOverlays.Any() ? OsuColour.Gray(0.5f) : White, 500, OutQuint)
+    // Gray(0.5f) == black at 50% alpha; the screen behind a blocking overlay dims in 500 OutQuint.
+    OsuAnim { id: dim; curve: E.outQuint; to: 0; from: 0 }
+    Rectangle {
+        anchors.fill: parent
+        color: "#000000"
+        opacity: dim.value
+    }
     Timer { id: hideTimer; interval: 640; onTriggered: win.shown = false }
 
     Item {

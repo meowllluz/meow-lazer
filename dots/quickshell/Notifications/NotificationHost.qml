@@ -41,7 +41,7 @@ PanelWindow {
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
     anchors { top: true; right: true }
-    margins { top: T.barHeight + 8; right: 8 }
+    margins { top: T.barPx + Math.round(8 * T.uiScale); right: 8 }
     implicitWidth: 360
     implicitHeight: column.implicitHeight
 

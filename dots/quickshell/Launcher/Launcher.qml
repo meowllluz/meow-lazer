@@ -24,7 +24,7 @@ PanelWindow {
 
     anchors { top: true; left: true; right: true }
     margins {
-        top: T.barHeight + 10
+        top: T.barPx + Math.round(10 * T.uiScale)
         left: Math.max(0, Math.round((screen.width - 560) / 2))
         right: Math.max(0, Math.round((screen.width - 560) / 2))
     }

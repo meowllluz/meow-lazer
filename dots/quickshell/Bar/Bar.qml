@@ -28,6 +28,11 @@ PanelWindow {
     color: Os.toolbarBg
     WlrLayershell.namespace: "dots-bar"
 
+    // Pipewire node properties (volume / muted) are only observed while the node is tracked
+    PwObjectTracker {
+        objects: Pipewire.defaultAudioSink ? [Pipewire.defaultAudioSink] : []
+    }
+
     // ---- workspaces = the 4 ruleset tabs -----------------------------------
     property int localWorkspace: 0
     readonly property bool hyprActive: Hyprland.focusedWorkspace !== null && Hyprland.focusedWorkspace !== undefined
@@ -274,7 +279,8 @@ PanelWindow {
                 st: bar.st
                 hoverInMs: 200
                 hoverOutMs: 200
-                width: 3 + 10 + 22 + 5 + realTime.implicitWidth + 10 + 3
+                // fixed width: sized for "88:88:88" so ticking digits never move the toolbar
+                width: 3 + 10 + 22 + 5 + clockMeasure.implicitWidth + 10 + 3
 
                 Row {
                     x: 3 + 10
@@ -285,14 +291,30 @@ PanelWindow {
                         anchors.verticalCenter: parent.verticalCenter
                     }
 
-                    Text {
-                        id: realTime
+                    // realTime: OsuFont.Default.With(fixedWidth: true) in lazer (tabular digits).
+                    // Width is pinned to the widest "88:88:88" and the text is centred in it.
+                    Item {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: Qt.formatDateTime(tick.date, "HH:mm:ss")
-                        color: "#ffffff"
-                        font.family: bar.st ? bar.st.font : T.defaultFont
-                        font.pixelSize: 16
-                        font.letterSpacing: -1.5
+                        width: clockMeasure.implicitWidth
+                        height: realTime.implicitHeight
+
+                        Text {
+                            id: clockMeasure
+                            visible: false
+                            text: "88:88:88"
+                            font.family: bar.st ? bar.st.font : T.defaultFont
+                            font.pixelSize: 16
+                            font.letterSpacing: -1.5
+                        }
+                        Text {
+                            id: realTime
+                            anchors.centerIn: parent
+                            text: Qt.formatDateTime(tick.date, "HH:mm:ss")
+                            color: "#ffffff"
+                            font.family: bar.st ? bar.st.font : T.defaultFont
+                            font.pixelSize: 16
+                            font.letterSpacing: -1.5
+                        }
                     }
                 }
             }
