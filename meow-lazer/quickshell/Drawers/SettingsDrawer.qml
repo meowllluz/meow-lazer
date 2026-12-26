@@ -30,6 +30,14 @@ PanelWindow {
     WlrLayershell.keyboardFocus: st && st.textFocus ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     readonly property string screenName: screen ? screen.name : ""
+    function cmdOf(k) {
+        if (!win.st) return ""
+        if (k === "lock") return win.st.cmdLock
+        if (k === "sleep") return win.st.cmdSleep
+        if (k === "logout") return win.st.cmdLogout
+        if (k === "reboot") return win.st.cmdReboot
+        return win.st.cmdPoweroff
+    }
     readonly property var sections: [
         { k: "appearance", t: "appearance" },
         { k: "system", t: "system" },
@@ -596,14 +604,80 @@ PanelWindow {
                         Group {
                             title: "power"
                             open: true
-                            Flow {
+                            Text {
                                 width: parent.width
-                                spacing: 6
-                                ActionButton { label: "lock"; onClicked: win.st.runDetached(["loginctl", "lock-session"]) }
-                                ActionButton { label: "sleep"; onClicked: win.st.runDetached(["systemctl", "suspend"]) }
-                                ActionButton { label: "log out"; onClicked: win.st.logout() }
-                                ActionButton { label: "reboot"; onClicked: win.st.runDetached(["systemctl", "reboot"]) }
-                                ActionButton { label: "power off"; onClicked: win.st.runDetached(["systemctl", "poweroff"]) }
+                                text: "command per action; empty = built-in (lock screen, log out)"
+                                color: MeowColors.muted
+                                font.family: M.fontMono
+                                font.pixelSize: 9
+                            }
+                            Repeater {
+                                model: [
+                                    { k: "lock", label: "lock", ph: "built-in lock screen" },
+                                    { k: "sleep", label: "sleep", ph: "systemctl suspend" },
+                                    { k: "logout", label: "log out", ph: "built-in log out" },
+                                    { k: "reboot", label: "reboot", ph: "systemctl reboot" },
+                                    { k: "poweroff", label: "power off", ph: "systemctl poweroff" }
+                                ]
+                                delegate: Item {
+                                    id: pRow
+                                    required property var modelData
+                                    width: win.contentWidth
+                                    height: 32
+                                    Text {
+                                        x: 2
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: 76
+                                        text: pRow.modelData.label
+                                        color: MeowColors.text
+                                        font.family: M.fontSans
+                                        font.pixelSize: 13
+                                    }
+                                    Rectangle {
+                                        x: 82
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: parent.width - 82 - 58
+                                        height: 26
+                                        radius: M.radiusXs
+                                        color: MeowColors.surface
+                                        border.width: 1
+                                        border.color: cmdIn.activeFocus ? MeowColors.accent : MeowColors.border
+                                        TextInput {
+                                            id: cmdIn
+                                            property string key: pRow.modelData.k
+                                            anchors.fill: parent
+                                            anchors.leftMargin: 8
+                                            anchors.rightMargin: 8
+                                            verticalAlignment: TextInput.AlignVCenter
+                                            text: win.cmdOf(key)
+                                            color: MeowColors.text
+                                            font.family: M.fontMono
+                                            font.pixelSize: 10
+                                            selectionColor: M.a(MeowColors.accentFill, 0.5)
+                                            clip: true
+                                            onEditingFinished: win.st.setCmd(key, text)
+                                            onActiveFocusChanged: if (win.st) win.st.textFocus = activeFocus
+                                            Keys.onReturnPressed: { win.st.setCmd(key, text); win.st.textFocus = false }
+                                        }
+                                        Text {
+                                            anchors.left: parent.left
+                                            anchors.leftMargin: 8
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            visible: cmdIn.text === ""
+                                            text: pRow.modelData.ph
+                                            color: MeowColors.muted
+                                            font.family: M.fontMono
+                                            font.pixelSize: 10
+                                        }
+                                    }
+                                    Chip {
+                                        anchors.right: parent.right
+                                        anchors.rightMargin: 2
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        label: "run"
+                                        onClicked: win.st.runPower(pRow.modelData.k)
+                                    }
+                                }
                             }
                         }
 

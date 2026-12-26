@@ -19,9 +19,9 @@ PanelWindow {
     property bool shown: false
 
     anchors { top: true; left: true }
-    margins.top: T.barPx + 8
+    margins.top: T.barPx + 12
     implicitWidth: Math.ceil((plate.width) * 1.0)
-    implicitHeight: 34
+    implicitHeight: 56
     margins.left: Math.round(((lo.screen ? lo.screen.width : 1920) - lo.implicitWidth) / 2)
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
@@ -50,11 +50,11 @@ PanelWindow {
     Rectangle {
         id: plate
         readonly property real tw: codeText.implicitWidth
-        width: Math.max(46, tw + 26)
-        height: 26
+        width: Math.max(76, tw + 40)
+        height: 46
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
-        y: 2 - 6 * (1 - anim.value)
+        y: 4 - 8 * (1 - anim.value)
         opacity: anim.value
         radius: M.radiusXs
         color: MeowColors.bg
@@ -67,9 +67,9 @@ PanelWindow {
             text: lo.label !== "" ? lo.label.toUpperCase() : ""
             color: MeowColors.accent
             font.family: M.fontMono
-            font.pixelSize: 12
+            font.pixelSize: 20
             font.bold: true
-            font.letterSpacing: 2
+            font.letterSpacing: 4
         }
     }
 }

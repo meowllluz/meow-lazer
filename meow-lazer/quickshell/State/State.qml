@@ -15,11 +15,58 @@ QtObject {
     property string launcherQuery: ""
     property string launcherMode: "apps"      // apps | wallpapers (requests the launcher's mode)
     property bool userMenuOpen: false
-    // session action OSD: "lock" | "logout" -> show the OSD for a moment, then run the action
+    // session action OSD: "logout" -> show the OSD for a moment, then run the action
     property string sessionOsd: ""
+    // built-in lock screen (Osd/LockScreen.qml)
+    property bool locked: false
     function startSession(kind) {
+        if (kind === "lock") { st.lockScreen(); return }
         st.sessionOsd = kind
         sessionTimer.restart()
+    }
+    function lockScreen() {
+        var c = (settingsAdapter.cmdLock || "").trim()
+        if (c !== "") { Quickshell.execDetached(["sh", "-c", c]); return }
+        st.userMenuOpen = false
+        st.launcherOpen = false; st.settingsOpen = false; st.notificationsOpen = false; st.playerOpen = false
+        st.locked = true
+    }
+    function unlock() { st.locked = false }
+    // user editable power commands (empty lock = built-in lock screen, empty logout = built-in OSD)
+    readonly property string cmdLock: settingsAdapter.cmdLock
+    readonly property string cmdSleep: settingsAdapter.cmdSleep
+    readonly property string cmdLogout: settingsAdapter.cmdLogout
+    readonly property string cmdReboot: settingsAdapter.cmdReboot
+    readonly property string cmdPoweroff: settingsAdapter.cmdPoweroff
+    function setCmd(name, v) {
+        if (name === "lock") settingsAdapter.cmdLock = v
+        else if (name === "sleep") settingsAdapter.cmdSleep = v
+        else if (name === "logout") settingsAdapter.cmdLogout = v
+        else if (name === "reboot") settingsAdapter.cmdReboot = v
+        else if (name === "poweroff") settingsAdapter.cmdPoweroff = v
+        save()
+    }
+    function runPower(name) {
+        var c = ""
+        if (name === "lock") c = settingsAdapter.cmdLock
+        else if (name === "sleep") c = settingsAdapter.cmdSleep
+        else if (name === "logout") c = settingsAdapter.cmdLogout
+        else if (name === "reboot") c = settingsAdapter.cmdReboot
+        else if (name === "poweroff") c = settingsAdapter.cmdPoweroff
+        c = (c || "").trim()
+        if (name === "lock") { lockScreen(); return }
+        if (name === "logout") {
+            if (c === "") startSession("logout")
+            else Quickshell.execDetached(["sh", "-c", c])
+            return
+        }
+        if (c === "") {
+            if (name === "sleep") Quickshell.execDetached(["systemctl", "suspend"])
+            else if (name === "reboot") Quickshell.execDetached(["systemctl", "reboot"])
+            else if (name === "poweroff") Quickshell.execDetached(["systemctl", "poweroff"])
+            return
+        }
+        Quickshell.execDetached(["sh", "-c", c])
     }
     property Timer sessionTimer: Timer {
         id: sessionTimer
@@ -300,7 +347,6 @@ QtObject {
     function setClockSeconds(v) { settingsAdapter.clockSeconds = v; save() }
     function setShowStats(v) { settingsAdapter.showStats = v; save() }
     function setToastMs(v) { settingsAdapter.toastMs = Math.max(500, Math.min(15000, Math.round(v))); save() }
-    function setQuickGlyph(g) { settingsAdapter.quickGlyph = g; save() }
     function setWallpaperMotion(v) { settingsAdapter.wallpaperMotion = v; save() }
     function setWallpaperAll(v) { settingsAdapter.wallpaperAll = v; save() }
     // ---- brightness: ddcutil (external monitors), brightnessctl (backlight), or a dim veil ----
@@ -469,7 +515,6 @@ QtObject {
         { k: "scheme-smart", t: "smart" }
     ]
     // control center quick tile: any Nerd Font glyph, changeable in settings
-    readonly property string quickGlyph: settingsAdapter.quickGlyph
     readonly property bool wallpaperMotion: settingsAdapter.wallpaperMotion
     readonly property bool wallpaperAll: settingsAdapter.wallpaperAll
     readonly property string avatar: settingsAdapter.avatar
@@ -705,6 +750,7 @@ QtObject {
         settingsOpen = false
         notificationsOpen = false
         playerOpen = false
+        userMenuOpen = false
         if (was) {
             if (name === "notifications") markAllRead()
             return
@@ -715,6 +761,7 @@ QtObject {
     }
     function openLauncher() {
         launcherMode = "apps"
+        userMenuOpen = false
         if (notificationsOpen) markAllRead()
         settingsOpen = false
         notificationsOpen = false
@@ -797,7 +844,6 @@ QtObject {
             property string color: "#ff66aa"
             property string mode: "dark"
             property string scheme: "scheme-tonal-spot"
-            property string quickGlyph: "\uf0e7"      // bolt (FontAwesome)
             property bool wallpaperMotion: true        // osu-style parallax wallpaper
             property bool wallpaperAll: true           // apply wallpapers to every monitor
             property string wallpaperByOutput: "{}"    // {"DP-2": "/path"} when wallpaperAll is off
@@ -810,6 +856,11 @@ QtObject {
             property bool autoTheme: true              // regenerate the theme when the wallpaper changes
             property string brightnessBackend: "auto"  // auto | ddc | backlight | dim
             property string wallpaperDir: ""           // empty = ~/Pictures
+            property string cmdLock: ""                // empty = built-in lock screen
+            property string cmdSleep: "systemctl suspend"
+            property string cmdLogout: ""              // empty = built-in logout (OSD + hyprctl exit)
+            property string cmdReboot: "systemctl reboot"
+            property string cmdPoweroff: "systemctl poweroff"
             property bool dnd: false                   // mute: notifications go straight to the list, no toasts
             property bool themeEnabled: false          // false = DESIGN.md tokens, true = palette from the wallpaper
             property string launcherView: "list"       // list | grid
@@ -970,6 +1021,10 @@ QtObject {
         function setVisGravity(v: real) { st.setVisGravity(v) }
         function setVisBounce(v: real) { st.setVisBounce(v) }
         function session(kind: string) { st.startSession(kind) }
+        function lock() { st.lockScreen() }
+        function unlock() { st.unlock() }
+        function runPower(name: string) { st.runPower(name) }
+        function setCmd(name: string, v: string) { st.setCmd(name, v) }
         function visPos(x: real, y: real) { st.moveVis(x, y); st.save() }
         function clockEnabled(v: bool) { st.setClockEnabled(v) }
         function clockFormat(f: string) { st.setClockFormat(f) }

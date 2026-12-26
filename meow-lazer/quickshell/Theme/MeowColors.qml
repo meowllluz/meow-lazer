@@ -20,6 +20,7 @@ QtObject {
     property color accentFill: "#FF5C8A"
     property color onFill: "#171310"
     property color word: "#221C17"
+    property color error: "#FFB4AB"
     property bool ready: false
     // false: the static DESIGN.md palette (default). true: the palette matugen rendered from
     // the wallpaper into Theme/Palette.js. State binds this to settings.themeEnabled.
@@ -51,6 +52,7 @@ QtObject {
         c.accentFill = "#FF5C8A"
         c.onFill = "#171310"
         c.word = "#221C17"
+        c.error = "#FFB4AB"
         c.ready = true
     }
     function refresh() {
@@ -82,6 +84,7 @@ QtObject {
         c.accentFill = pick("primary", "#FF5C8A")
         c.onFill = pick("onPrimary", "#171310")
         c.word = pick("surfaceContainerHighest", "#221C17")
+        c.error = pick("error", "#FFB4AB")
         c.ready = true
     }
 

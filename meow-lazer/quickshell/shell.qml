@@ -77,6 +77,17 @@ ShellRoot {
     Osd { st: shellState }
     LayoutOsd { st: shellState }
     SessionOsd { st: shellState }
+
+    // lock screen on every monitor (each window has its own password field; whichever has the
+    // keyboard unlocks State.locked for all of them)
+    Variants {
+        model: Quickshell.screens
+        delegate: LockScreen {
+            required property var modelData
+            screen: modelData
+            st: shellState
+        }
+    }
     UserMenu { st: shellState }
     NotificationHost { st: shellState }
     SunDim { st: shellState }

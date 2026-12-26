@@ -17,9 +17,9 @@ PanelWindow {
     property bool shown: false
 
     anchors { top: true; right: true }
-    margins.top: T.barPx
+    margins.top: T.barPx - 2
     margins.right: st ? Math.max(0, st.userMenuRight) : 0
-    implicitWidth: 168
+    implicitWidth: 220
     implicitHeight: box.height
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
@@ -40,6 +40,7 @@ PanelWindow {
         }
     }
     Timer { id: hideTimer; interval: 190; onTriggered: menu.shown = false }
+    Timer { id: closeTimer; interval: 320; onTriggered: if (menu.st) menu.st.userMenuOpen = false }
 
     Rectangle {
         id: box
@@ -52,17 +53,20 @@ PanelWindow {
         border.width: 1
         border.color: MeowColors.border
 
-        MouseArea {
-            anchors.fill: parent
-            hoverEnabled: true
-            onExited: if (menu.st) menu.st.userMenuOpen = false
+        // leave grace: the pointer may cross the bar edge on the way down from the widget
+        HoverHandler {
+            id: boxHover
+            onHoveredChanged: {
+                if (hovered) menu.closeTimer.stop()
+                else menu.closeTimer.restart()
+            }
         }
 
         Column {
             id: col
             x: 6
             y: 8
-            width: parent.width - 12
+            width: parent.width - 16
             spacing: 2
 
             Repeater {
@@ -73,25 +77,25 @@ PanelWindow {
                 delegate: Rectangle {
                     required property var modelData
                     width: col.width
-                    height: 32
+                    height: 46
                     radius: M.radiusXs
                     color: mma.containsMouse ? MeowColors.surface2 : "transparent"
                     Behavior on color { ColorAnimation { duration: 130 } }
                     Text {
-                        x: 10
+                        x: 14
                         anchors.verticalCenter: parent.verticalCenter
                         text: modelData.g
                         color: mma.containsMouse ? MeowColors.accent : MeowColors.muted
                         font.family: T.iconFamily
-                        font.pixelSize: 12
+                        font.pixelSize: 16
                     }
                     Text {
-                        x: 32
+                        x: 44
                         anchors.verticalCenter: parent.verticalCenter
                         text: modelData.label
                         color: mma.containsMouse ? MeowColors.accent : MeowColors.text
                         font.family: M.fontSans
-                        font.pixelSize: 13
+                        font.pixelSize: 16
                     }
                     MouseArea {
                         id: mma
@@ -100,7 +104,10 @@ PanelWindow {
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
                             if (menu.st) menu.st.userMenuOpen = false
-                            if (menu.st) menu.st.startSession(modelData.label === "lock session" ? "lock" : "logout")
+                            if (menu.st) {
+                                if (modelData.label === "lock session") menu.st.lockScreen()
+                                else menu.st.startSession("logout")
+                            }
                         }
                     }
                 }
