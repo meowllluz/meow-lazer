@@ -80,7 +80,7 @@ PanelWindow {
         Text {
             id: title
             anchors { left: parent.left; top: parent.top; margins: 16 }
-            text: "launcher"
+            text: "home"
             color: P.onSurface
             font.family: win.st ? win.st.font : T.defaultFont
             font.pixelSize: T.fontSizeTitle
@@ -89,7 +89,7 @@ PanelWindow {
         Text {
             id: subtitle
             anchors { left: title.left; top: title.bottom; leftMargin: 2 }
-            text: "запуск программ"
+            text: "return to the main menu"
             color: P.onSurfaceVariant
             font.family: win.st ? win.st.font : T.defaultFont
             font.pixelSize: T.fontSizeCaption
@@ -119,7 +119,7 @@ PanelWindow {
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: search.text === ""
-                    text: "начните печатать"
+                    text: "type to search"
                     color: P.onSurfaceVariant
                     font.family: win.st ? win.st.font : T.defaultFont
                     font.pixelSize: 16

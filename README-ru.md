@@ -12,7 +12,11 @@
 |---|---|---|
 | верхний бар | `Bar/Bar.qml` | тулбар osu!lazer 1:1: 40 px, слева настройки (56) + домик (56, открывает лаунчер) + 4 кнопки режимов как кликабельные воркспейсы (по 40, активная `#00FFAA`, полоска 18×3, 500 мс OutElasticQuarter), справа заглушки (новости…дашборд, музыка с полосой громкости, `Guest` + аватар 32, аналоговые+цифровые часы с «в игре», колокольчик с бейджем). Остальное — визуальные заглушки. |
 | лаунчер | `Launcher/Launcher.qml` | поле поиска (OsuTextBox 40 px, радиус 5) + список приложений с иконками темы, `↑ ↓ enter esc` |
-| тултипы | `Bar/TooltipHost.qml` | тултипы кнопок тулбара: заголовок 22 bold + подпись 16 под кнопкой (смещение 5 px) |
+| тултипы | `Bar/TooltipHost.qml` | тултипы кнопок тулбара: заголовок 22 bold + подпись 16 под кнопкой (смещение 5 px); у воркспейсов просто 1/2/3/4 |
+| дроверы | `Drawers/SettingsDrawer.qml`, `Drawers/NotificationsDrawer.qml` | выезжают слева: слайд 600 мс OutQuint + фейд 300 мс OutQuint (SettingsPanel.cs), сайдбар 170 + контент 400, цвета OverlayColourProvider(Purple); контент — заглушка |
+| плеер | `Player/NowPlaying.qml` | NowPlayingOverlay.cs: панель 400×130, фон — обложка, название/автор из MPRIS, shuffle/prev/play/next/меню, жёлтый прогресс (ховер 5→10 px), 500 мс OutQuint фейд + OutElasticHalf зум |
+| градиент бара | `Bar/BarGradient.qml` | на ховере панели — затемнение 80 px (×scale) под баром, 2500 мс OutQuint вход / 200 выход, клики проходят насквозь (`mask: Region {}`) |
+| треугольники | `Components/TrianglesBackground.qml` | анимированный порт Triangles.cs за вкладками режимов |
 | OSD | `Osd/Osd.qml` | пилюля снизу по центру для громкости/выключения звука |
 | уведомления | `Notifications/NotificationHost.qml` | карточки справа сверху (NotificationServer) |
 | тема | `State/State.qml`, `theme/templates/` | конвейер matugen: обои → `Theme/Palette.js` + темы приложений |
@@ -72,6 +76,9 @@ qs -c dots ipc call dots osd 0.65
 - `OsuButton`: hover 0.2→0.1 (40→800 мс), нажатие scale 0.9 за 4000 мс OutQuint, отпуск 1 за 1000 мс OutElastic
 - `OsuLogo`: пульс на бит −2 % за 60 мс, возврат за `beatLength·2` OutQuint; hover 1.1 OutElastic 500 мс
 - easing: `Theme/OsEasing.js` (формулы из `osu.Framework/Graphics/Transforms/DefaultEasingFunction.cs`)
+- кнопки-оверлеи тулбара становятся Carmine (`#ff0542` opacity 180, additive), пока их оверлей открыт — 200 мс OutQuint (ToolbarOverlayToggleButton.cs); в QML это `#cd1d48`
+- бар разложен в 40 px пространстве osu! и масштабируется `T.uiScale = 1.475` (тулбар 40 px — это 59 px на 2560×1440)
+- воркспейсы: в Hyprland 0.56+ диспетчеры — это Lua (`hl.dsp.focus({ workspace = N })`), старый `workspace N` не работает; колесо мыши над вкладками гоняет `e+1`/`e-1`
 - цвета бара: `Theme/OsColors.js` (`#191919` Gray(0.1), селектор `#1e1e1e` + треугольники, hover `Gray(80).Opacity(180)` additive ≈ белый 0.245, flash ≈ белый 0.435)
 - иконочный шрифт osu! проприетарный (osu-resources, CC BY-NC, bitmap); иконки тулбара — ближайшие глифы Symbols Nerd Font (MDI outline), 4 иконки режимов перерисованы в `Components/RulesetIcon.qml`
 - роли палитры: `osu.Game/Graphics/OsuColour.cs` (брендовые цвета osu! всегда фиксированы: `osuPink #ff66ab`, `osuYellow #ffcc22`, …)

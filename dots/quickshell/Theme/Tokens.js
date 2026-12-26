@@ -6,6 +6,12 @@ var barHeight = 40
 var iconSize = 20
 var buttonHeight = 40
 
+// UI scale: in game the 40 px toolbar renders 59 px tall on a 2560x1440 display
+// (osu! UI scale ~1.475). The bar is laid out in the 40 px coordinate space and
+// scaled by this factor so it matches the game 1:1.
+var uiScale = 1.475
+var barPx = Math.round(barHeight * uiScale)
+
 // CornerRadius: OsuButton / OsuTextBox = 5, ToolbarButton = 6, OsuAnimatedButton = 10
 var radius = 5
 var radiusToolbar = 6

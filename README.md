@@ -12,7 +12,11 @@ easing curves are taken from `ppy/osu` and `ppy/osu-framework` sources). Part of
 |---|---|---|
 | top bar | `Bar/Bar.qml` | osu!lazer toolbar 1:1: 40 px, left = settings (56) + home (56, opens launcher) + 4 ruleset tabs as clickable workspaces (40 each, active `#00FFAA`, 18×3 pill line 500 ms OutElasticQuarter), right = stub buttons (news…dashboard, music + volume bar, `Guest` + 32 px avatar, analog+digital clock with "в игре", bell with badge). Everything else is a visual stub. |
 | launcher | `Launcher/Launcher.qml` | search box (OsuTextBox 40 px, radius 5) + app list with theme icons, `↑ ↓ enter esc` |
-| tooltips | `Bar/TooltipHost.qml` | ToolbarButton tooltips: 22 bold title + 16 sub below the hovered button (5 px offset) |
+| tooltips | `Bar/TooltipHost.qml` | ToolbarButton tooltips: 22 bold title + 16 sub below the hovered button (5 px offset); workspace tabs show just 1/2/3/4 |
+| drawers | `Drawers/SettingsDrawer.qml`, `Drawers/NotificationsDrawer.qml` | slides from the left: 600 ms OutQuint slide + 300 ms OutQuint fade (SettingsPanel.cs), sidebar 170 + content 400, OverlayColourProvider(Purple) colours; content is a stub |
+| now playing | `Player/NowPlaying.qml` | NowPlayingOverlay.cs: 400×130 panel, cover background, MPRIS title/artist, shuffle/prev/play/next/menu, yellow progress bar (hover 5→10 px), 500 ms OutQuint fade + OutElasticHalf zoom |
+| bar gradient | `Bar/BarGradient.qml` | 80 px (×scale) dark-to-transparent gradient below the bar on hover, 2500 ms OutQuint in / 200 out, click-through (`mask: Region {}`) |
+| triangles | `Components/TrianglesBackground.qml` | animated Triangles.cs port behind the ruleset tabs |
 | OSD | `Osd/Osd.qml` | bottom-centre pill for volume/mute |
 | notifications | `Notifications/NotificationHost.qml` | top-right cards (NotificationServer) |
 | theme | `State/State.qml`, `theme/templates/` | matugen pipeline: wallpaper → `Theme/Palette.js` + app themes |
@@ -72,6 +76,9 @@ terminal palette is derived from the M3 roles in `Palette.js` (`term[]`).
 - `OsuButton`: hover 0.2→0.1 alpha (40→800 ms), press scale 0.9 over 4000 ms OutQuint, release 1 over 1000 ms OutElastic
 - `OsuLogo`: beat pulse −2 % over 60 ms then back over `beatLength·2` OutQuint; hover 1.1 OutElastic 500 ms
 - easing: `Theme/OsEasing.js` (formulas from `osu.Framework/Graphics/Transforms/DefaultEasingFunction.cs`)
+- toolbar overlay buttons turn Carmine (`#ff0542` opacity 180, additive) while their overlay is open — 200 ms OutQuint (ToolbarOverlayToggleButton.cs); in QML it's approximated as `#cd1d48`
+- the bar is laid out in osu!'s 40 px space and scaled by `T.uiScale = 1.475` (the 40 px toolbar renders 59 px on a 2560×1440 screen)
+- workspaces: Hyprland 0.56+ uses Lua dispatchers — `hl.dsp.focus({ workspace = N })` (old `workspace N` fails); mouse wheel over the tabs cycles `e+1`/`e-1`
 - bar colours: `Theme/OsColors.js` (`#191919` Gray(0.1), selector `#1e1e1e` + triangles, hover `Gray(80).Opacity(180)` additive ≈ white 0.245, flash ≈ white 0.435)
 - the osu! icon font is proprietary (osu-resources, CC BY-NC, bitmap); toolbar icons use the closest Symbols Nerd Font (MDI outline) glyphs, the 4 ruleset icons are redrawn in `Components/RulesetIcon.qml`
 - palette roles: `osu.Game/Graphics/OsuColour.cs` (osu! brand colours stay fixed: `osuPink #ff66ab`, `osuYellow #ffcc22`, …)

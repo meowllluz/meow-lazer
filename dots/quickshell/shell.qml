@@ -3,25 +3,31 @@ import Quickshell
 import "State"
 import "Bar"
 import "Launcher"
+import "Drawers"
+import "Player"
 import "Osd"
 import "Notifications"
 
 ShellRoot {
     id: root
 
-    State { id: st }
+    State { id: shellState }
 
     Variants {
         model: Quickshell.screens
         delegate: Bar {
             required property var modelData
             screen: modelData
-            st: st
+            st: shellState
         }
     }
 
-    Launcher { st: st }
-    TooltipHost { st: st }
-    Osd { st: st }
-    NotificationHost { st: st }
+    BarGradient { st: shellState }
+    SettingsDrawer { st: shellState }
+    NotificationsDrawer { st: shellState }
+    NowPlaying { st: shellState }
+    Launcher { st: shellState }
+    TooltipHost { st: shellState }
+    Osd { st: shellState }
+    NotificationHost { st: shellState }
 }

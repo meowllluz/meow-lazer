@@ -9,6 +9,12 @@ QtObject {
 
     // ---- transient UI -------------------------------------------------------
     property bool launcherOpen: false
+    property bool settingsOpen: false
+    property bool notificationsOpen: false
+    property bool playerOpen: false
+    property bool barHovered: false
+    property int unread: 0
+    readonly property string userName: Quickshell.env("USER") || "Guest"
     property var tooltip: null
     function showTooltip(main, sub, x, right) { tooltip = { main: main, sub: sub, x: x, right: right } }
     function hideTooltip() { tooltip = null }
@@ -61,6 +67,26 @@ QtObject {
     ]
 
     // ---- theme pipeline: settings -> matugen config -> Palette.js + app themes
+    // Overlays are exclusive: opening one hides the others (lazer overlay manager behaviour).
+    function toggleOverlay(name: string) {
+        var was = (name === "settings" && settingsOpen)
+                  || (name === "notifications" && notificationsOpen)
+                  || (name === "player" && playerOpen)
+        settingsOpen = false
+        notificationsOpen = false
+        playerOpen = false
+        if (was) return
+        if (name === "settings") settingsOpen = true
+        else if (name === "notifications") notificationsOpen = true
+        else if (name === "player") playerOpen = true
+    }
+    function openLauncher() {
+        settingsOpen = false
+        notificationsOpen = false
+        playerOpen = false
+        launcherOpen = !launcherOpen
+    }
+
     function applyTheme() {
         var lines = []
         lines.push("[config]")
@@ -128,18 +154,24 @@ QtObject {
         }
     }
 
-    // IPC for binds / scripts:  qs ipc call dots toggleLauncher
+    // IPC for binds / scripts:  qs -p <shell> ipc call dots toggleLauncher
     property IpcHandler ipc: IpcHandler {
         id: ipc
         target: "dots"
-        function toggleLauncher() { st.launcherOpen = !st.launcherOpen }
+        function toggleLauncher() { st.openLauncher() }
         function closeLauncher() { st.launcherOpen = false }
+        function toggleOverlay(name: string) { st.toggleOverlay(name) }
+        function toggleSettings() { st.toggleOverlay("settings") }
+        function toggleNotifications() { st.toggleOverlay("notifications") }
+        function togglePlayer() { st.toggleOverlay("player") }
         function applyTheme() { st.applyTheme() }
         function setFont(f: string) { st.setFont(f) }
+        function setUnread(n: int) { st.unread = n }
+        function setBarHover(v: bool) { st.barHovered = v }
         function tooltip(main: string, sub: string, x: real, right: bool) { st.showTooltip(main, sub, x, right) }
         function tooltipMain(main: string, sub: string) { st.showTooltip(main, sub, 300, false) }
         function osd(value: real) {
-            st.osdValue = value !== undefined ? value : 0.6
+            st.osdValue = value
             st.osdVisible = true
         }
     }
