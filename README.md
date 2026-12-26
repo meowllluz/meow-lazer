@@ -1,4 +1,4 @@
-# dots — the Meow Linux shell
+# meow-lazer (meow!Lazer) — the Meow Linux shell
 
 A Quickshell desktop shell styled after **osu!lazer** (toolbar, buttons, logo, timings and
 easing curves are taken from `ppy/osu` and `ppy/osu-framework` sources). Part of
@@ -43,38 +43,38 @@ easing curves are taken from `ppy/osu` and `ppy/osu-framework` sources). Part of
 ## Run
 
 ```sh
-qs -p ~/meowlinux/meow-dotfiles/dots/quickshell   # from the repo
-# after `meow dots`:  qs -c dots
+qs -p ~/meowlinux/meow-dotfiles/meow-lazer/quickshell   # from the repo
+# after `meow dots`:  qs -c meow-lazer
 ```
 
 IPC (binds, scripts):
 
 ```sh
-qs -c dots ipc call dots toggleLauncher
-qs -c dots ipc call dots toggleSettings
-qs -c dots ipc call dots applyTheme
-qs -c dots ipc call dots setFont "Inter"
-qs -c dots ipc call dots osd 0.65
+qs -c meow-lazer ipc call meow-lazer toggleLauncher
+qs -c meow-lazer ipc call meow-lazer toggleSettings
+qs -c meow-lazer ipc call meow-lazer applyTheme
+qs -c meow-lazer ipc call meow-lazer setFont "Inter"
+qs -c meow-lazer ipc call meow-lazer osd 0.65
 ```
 
 ## Theming (matugen)
 
-Settings live in `~/.config/dots/settings.json`: `font`, `wallpaper`, `source`
+Settings live in `~/.config/meow-lazer/settings.json`: `font`, `wallpaper`, `source`
 (`wallpaper` or `color`), `color`, `mode` (`dark`/`light`), `scheme`, and a boolean per
 template. On first start the wallpaper is probed from `~/Pictures/wp/wp*.png`, falling
 back to any image in `~/Pictures/wp`.
 
-"Apply" builds `~/.cache/dots/matugen.toml` from the settings and runs `matugen`; only
+"Apply" builds `~/.cache/meow-lazer/matugen.toml` from the settings and runs `matugen`; only
 enabled templates are rendered.
 
 | template | output | hook up once |
 |---|---|---|
 | (always) `Palette.js.in` | `<shell>/Theme/Palette.js` | — |
-| `kitty.conf.in` | `~/.config/kitty/themes/dots.conf` | `include themes/dots.conf` in kitty.conf |
-| `gtk3.css.in` | `~/.config/gtk-3.0/dots.css` | `@import url("dots.css");` in gtk.css |
-| `gtk4.css.in` | `~/.config/gtk-4.0/dots.css` | `@import url("dots.css");` in gtk.css |
-| `btop.theme.in` | `~/.config/btop/themes/dots.theme` | pick `dots` in btop settings |
-| `helix.toml.in` | `~/.config/helix/themes/dots.toml` | `theme = "dots"` in helix config.toml |
+| `kitty.conf.in` | `~/.config/kitty/themes/meow.conf` | `include themes/meow.conf` in kitty.conf |
+| `gtk3.css.in` | `~/.config/gtk-3.0/meow.css` | `@import url("meow.css");` in gtk.css |
+| `gtk4.css.in` | `~/.config/gtk-4.0/meow.css` | `@import url("meow.css");` in gtk.css |
+| `btop.theme.in` | `~/.config/btop/themes/meow.theme` | pick `meow` in btop settings |
+| `helix.toml.in` | `~/.config/helix/themes/meow.toml` | `theme = "meow"` in helix config.toml |
 
 `gtk3/gtk4/btop/helix` templates are adapted from Noctalia (MIT). Matugen's `base16`
 output is broken for image sources (accents collapse to the background tone), so the
@@ -102,3 +102,20 @@ terminal palette is derived from the M3 roles in `Palette.js` (`term[]`).
 ## License
 
 GPL-2.0 (`LICENSE`).
+
+## meow-lazer additions
+
+- **tray**: `Bar/Tray.qml` — StatusNotifierItem icons in the bar (left click activates, right click / menu-only items open their DBus menu, wheel scrolls).
+- **mute tile**: the 4th control-center tile toggles DND — notifications skip the toast and only land in the list (`settings.dnd`).
+- **launcher**: `list` or `icon grid` (settings → shell → launcher); wallpapers mode keeps the app list on top and a rectangular preview below with a sliding transition; wallpaper switch on the desktop slides the new image in over the old from a random side (settings → appearance → wallpaper motion → switch animation).
+- **desktop widgets**: clock and the new **audio visualizer** (cava, `Wallpaper/DesktopVisualizer.qml` + `scripts/cava-bridge.py`): styles bars / dots / blocks, bar count, width, bar height, colour role, X/Y; both can be locked against dragging (`settings.widgetsLocked`).
+- **hot corners**: `Bar/HotCorner.qml` — 7 px overlay surfaces at the top corners (settings / notifications), compositor-agnostic, off by default.
+- **user menu**: `Bar/UserMenu.qml` — click the user widget (prefix text configurable) → lock session / log out.
+- **layout OSD**: `Osd/LayoutOsd.qml` — small plate top-center under the bar.
+- **wavy progress** in the player (material style), canvas sine wave.
+- **session state**: `scripts/hypr-state.py` streams workspaces / fullscreen / layout; switching workspaces falls back to `niri msg` and `swaymsg`; wall parallax stops while a fullscreen window is active.
+- **bar layer**: `top` or `overlay` (settings → shell → bar).
+- **matugen theme on/off**: off (default) = DESIGN.md tokens, on = palette from the wallpaper; scheme chips stay.
+- **settings**: section headings with hairlines, linear blocks in all sections, resets to the first page on open; system has power buttons, power-mode chips and full wi-fi / bluetooth managers (`Components/NetSettings.qml`, rescan buttons right in the header of each list).
+- **templates**: all matugen-themes templates except shell replacers — includes pywalfox (`~/.cache/wal/colors.json` + `pywalfox update` post hook), firefox profile `chrome/colors.css` + website css (youtube/github/bitwarden), aerc, clipse, ghostwriter, heroic, hyprwat, kvantum (kvconfig + svg), micro, niri, opencode, PrismLauncher, discord system24, vivaldi, windows terminal, wine, zen (chrome + content), plus the earlier kitty/gtk/btop/helix/alacritty/cava/foot/ghostty/neovim/qt6ct/yazi/zathura/tmux/wezterm/zed/vencord/spicetify/starship/rmpc/television/telegram/hyprland/luciole/hermes.
+- **rename**: the shell is `meow-lazer` (site/readme name: meow!Lazer); config dir `~/.config/meow-lazer`, IPC `qs ... ipc call meow-lazer …`, generated themes are named `meow.*`, the Hermes skin is `~/.hermes/skins/meow.yaml` (`hermes config set display.skin meow`).

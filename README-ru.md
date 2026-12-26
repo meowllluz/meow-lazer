@@ -43,38 +43,38 @@
 ## Запуск
 
 ```sh
-qs -p ~/meowlinux/meow-dotfiles/dots/quickshell   # из репозитория
-# после `meow dots`:  qs -c dots
+qs -p ~/meowlinux/meow-dotfiles/meow-lazer/quickshell   # из репозитория
+# после `meow dots`:  qs -c meow-lazer
 ```
 
 IPC (бинды, скрипты):
 
 ```sh
-qs -c dots ipc call dots toggleLauncher
-qs -c dots ipc call dots toggleSettings
-qs -c dots ipc call dots applyTheme
-qs -c dots ipc call dots setFont "Inter"
-qs -c dots ipc call dots osd 0.65
+qs -c meow-lazer ipc call meow-lazer toggleLauncher
+qs -c meow-lazer ipc call meow-lazer toggleSettings
+qs -c meow-lazer ipc call meow-lazer applyTheme
+qs -c meow-lazer ipc call meow-lazer setFont "Inter"
+qs -c meow-lazer ipc call meow-lazer osd 0.65
 ```
 
 ## Темы (matugen)
 
-Настройки в `~/.config/dots/settings.json`: `font`, `wallpaper`, `source`
+Настройки в `~/.config/meow-lazer/settings.json`: `font`, `wallpaper`, `source`
 (`wallpaper` или `color`), `color`, `mode` (`dark`/`light`), `scheme` и булев флаг на
 каждый шаблон. При первом запуске обои ищутся в `~/Pictures/wp/wp*.png`, иначе —
 любая картинка из `~/Pictures/wp`.
 
-«Применить» собирает `~/.cache/dots/matugen.toml` из настроек и запускает `matugen`;
+«Применить» собирает `~/.cache/meow-lazer/matugen.toml` из настроек и запускает `matugen`;
 рендерятся только включённые шаблоны.
 
 | шаблон | куда пишет | что докрутить руками один раз |
 |---|---|---|
 | (всегда) `Palette.js.in` | `<shell>/Theme/Palette.js` | — |
-| `kitty.conf.in` | `~/.config/kitty/themes/dots.conf` | `include themes/dots.conf` в kitty.conf |
-| `gtk3.css.in` | `~/.config/gtk-3.0/dots.css` | `@import url("dots.css");` в gtk.css |
-| `gtk4.css.in` | `~/.config/gtk-4.0/dots.css` | `@import url("dots.css");` в gtk.css |
-| `btop.theme.in` | `~/.config/btop/themes/dots.theme` | выбрать тему `dots` в настройках btop |
-| `helix.toml.in` | `~/.config/helix/themes/dots.toml` | `theme = "dots"` в config.toml helix |
+| `kitty.conf.in` | `~/.config/kitty/themes/meow.conf` | `include themes/meow.conf` в kitty.conf |
+| `gtk3.css.in` | `~/.config/gtk-3.0/meow.css` | `@import url("meow.css");` в gtk.css |
+| `gtk4.css.in` | `~/.config/gtk-4.0/meow.css` | `@import url("meow.css");` в gtk.css |
+| `btop.theme.in` | `~/.config/btop/themes/meow.theme` | выбрать тему `dots` в настройках btop |
+| `helix.toml.in` | `~/.config/helix/themes/meow.toml` | `theme = "dots"` в config.toml helix |
 
 Шаблоны `gtk3/gtk4/btop/helix` адаптированы из Noctalia (MIT). `base16` от matugen для
 картинок сломан (акценты сваливаются в цвет фона), поэтому терминальная палитра
@@ -102,3 +102,20 @@ qs -c dots ipc call dots osd 0.65
 ## Лицензия
 
 GPL-2.0 (`LICENSE`).
+
+## Добавления meow-lazer
+
+- **трей**: `Bar/Tray.qml` — иконки StatusNotifierItem в баре (ЛКМ — activate, ПКМ / только-меню — DBus-меню, колесо — scroll).
+- **плитка mute**: 4-я плитка центра уведомлений — DND: уведомления не всплывают тостами, а сразу ложатся в список (`settings.dnd`).
+- **лаунчер**: `list` или `icon grid` (настройки → shell → launcher); режим обоев держит список приложений сверху и прямоугольное превью ниже со скользящей сменой; смена обоев на столе — новая картинка заезжает поверх старой со случайной стороны (настройки → appearance → wallpaper motion → switch animation).
+- **виджеты рабочего стола**: часы и новый **аудиовизуализатор** (cava, `Wallpaper/DesktopVisualizer.qml` + `scripts/cava-bridge.py`): стили bars / dots / blocks, число столбиков, ширина, высота палочек, цвет, X/Y; оба можно залочить от перетаскивания (`settings.widgetsLocked`).
+- **горячие углы**: `Bar/HotCorner.qml` — 7px поверхности в верхних углах (настройки / уведомления), без привязки к композитору, по умолчанию выкл.
+- **меню пользователя**: `Bar/UserMenu.qml` — клик по виджету имени (префикс настраивается) → lock session / log out.
+- **компактный OSD раскладки**: `Osd/LayoutOsd.qml` — маленькая плашка сверху по центру под баром.
+- **волнистый прогресс** в плеере (material), canvas-синусоида.
+- **состояние сессии**: `scripts/hypr-state.py` отдаёт рабочие пространства / фуллскрин / раскладку; переключение поддерживает `niri msg` и `swaymsg`; параллакс обоев встаёт при фуллскрин окне.
+- **слой бара**: `top` или `overlay` (настройки → shell → bar).
+- **matugen тема вкл/выкл**: выкл (по умолчанию) = токены DESIGN.md, вкл = палитра от обоев.
+- **настройки**: заголовки разделов с линиями, во всех разделах линейные блоки, при открытии — первая страница; в system: кнопки питания, чипы режима питания и полноценные менеджеры wi-fi / bluetooth (`Components/NetSettings.qml`, кнопки rescan в шапке списков).
+- **шаблоны**: все из matugen-themes кроме заменяющих шелл — включая pywalfox (~/.cache/wal/colors.json + post hook `pywalfox update`), firefox `chrome/colors.css` + css сайтов (youtube/github/bitwarden), aerc, clipse, ghostwriter, heroic, hyprwat, kvantum, micro, niri, opencode, PrismLauncher, discord system24, vivaldi, windows terminal, wine, zen, + прежние.
+- **переименование**: шелл — `meow-lazer` (имя на сайте и в readme: meow!Lazer); конфиг `~/.config/meow-lazer`, IPC `ipc call meow-lazer …`, темы `meow.*`, скин Hermes `~/.hermes/skins/meow.yaml` (`hermes config set display.skin meow`).
