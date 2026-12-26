@@ -370,7 +370,7 @@ QtObject {
     }
 
     // If no wallpaper is set yet, grab the first image from ~/Pictures/wp
-    // (preferring wp*.png — the distro wallpaper on Meow Linux).
+    // (preferring wp*.png - the distro wallpaper on Meow Linux).
     function probeWallpaper() {
         if (settingsAdapter.wallpaper !== "") return
         probeProc.running = true

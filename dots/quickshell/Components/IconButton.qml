@@ -36,7 +36,7 @@ Item {
         anchors.fill: parent
         scale: bounce.value * root.buttonScale
 
-        // hover overlay (additive colour) — drawn above the icon
+        // hover overlay (additive colour) - drawn above the icon
         Rectangle {
             anchors.fill: parent
             color: root.hoverColour

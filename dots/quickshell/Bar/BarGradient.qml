@@ -8,7 +8,7 @@ import "../Components"
 
 // Toolbar.cs ToolbarBackground.gradientBackground:
 //   Box, RelativeSizeAxes X, Anchor BottomLeft, Height 80,
-//   ColourInfo.GradientVertical(Gray(0).Opacity(0.7), Gray(0).Opacity(0)) — dark at top -> transparent;
+//   ColourInfo.GradientVertical(Gray(0).Opacity(0.7), Gray(0).Opacity(0)) - dark at top -> transparent;
 //   FadeIn 2500 OutQuint while the toolbar is hovered, FadeOut 200 OutQuint otherwise.
 // It extends outside the toolbar (80 px tall box vs a 40 px bar), so it lives in its own
 // input-transparent overlay window right below the bar.

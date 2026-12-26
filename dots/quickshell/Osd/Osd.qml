@@ -7,7 +7,7 @@ import "../Theme/Tokens.js" as T
 import "../Theme/OsEasing.js" as E
 import "../Components"
 
-// Volume OSD — left edge of the screen, full height, auto width, Meow Linux design:
+// Volume OSD - left edge of the screen, full height, auto width, Meow Linux design:
 //   backdrop: 300 px wide gradient of the ink colour, transparent to the right
 //   meters: master (140) in pink accent + one 100 px meter per pipewire audio stream (warm paper)
 //   labels: mono lowercase, master is just "master"
@@ -34,7 +34,7 @@ PanelWindow {
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
     // pipewire playback streams (apps that are producing sound). Node properties (isStream,
-    // audio, description) only exist once the node is bound, so every node is tracked here —
+    // audio, description) only exist once the node is bound, so every node is tracked here -
     // otherwise only the nodes tracked by somebody else would show up.
     readonly property var streamNodes: {
         var out = []

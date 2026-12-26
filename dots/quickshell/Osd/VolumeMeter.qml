@@ -83,7 +83,7 @@ Item {
         height: root.circleSize
         scale: selScale.value
 
-        // glow halo (blurred disc of the meter colour) — only while hovered/selected
+        // glow halo (blurred disc of the meter colour) - only while hovered/selected
         Rectangle {
             anchors.centerIn: parent
             width: root.circleSize + 6

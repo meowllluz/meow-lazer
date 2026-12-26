@@ -4,7 +4,7 @@ import Quickshell.Wayland
 import "../Theme/Meow.js" as M
 import "../Theme/OsEasing.js" as E
 
-// Wallpaper layer — one background-layer window per monitor, input-transparent.
+// Wallpaper layer - one background-layer window per monitor, input-transparent.
 // Motion is osu's ParallaxContainer (osu.Game/Graphics/Containers/ParallaxContainer.cs):
 //   amount = 0.02, scale = 1 + |amount| (= 1.02, i.e. slightly zoomed in so the move never
 //   shows an edge), offset = damped(mouse - centre) * half * amount with the 0.999 saturation

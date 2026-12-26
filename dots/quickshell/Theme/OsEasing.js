@@ -1,5 +1,5 @@
 .pragma library
-// osu!lazer easing curves — ported 1:1 from osu-framework
+// osu!lazer easing curves - ported 1:1 from osu-framework
 // osu.Framework/Graphics/Transforms/DefaultEasingFunction.cs
 // (the old Easing.cs no longer exists). Do not "improve" the formulas:
 // the expo/elastic offset terms are what make the curves start at 0 and end at 1.

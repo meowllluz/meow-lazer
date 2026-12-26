@@ -3,7 +3,7 @@ import "../Theme/Palette.js" as P
 import "../Theme/Tokens.js" as T
 import "../Theme/OsEasing.js" as E
 
-// osu!lazer OsuLogo — beat pulse + hover elastic scale + bounce on press.
+// osu!lazer OsuLogo - beat pulse + hover elastic scale + bounce on press.
 // OsuLogo.cs: beat  ScaleTo(1 - 0.02*amp, 60, Out) -> ScaleTo(1, beatLength*2, OutQuint)
 //             hover 1.1 / 500 OutElastic, mousedown 0.9 / 1000 Out, mouseup 1 / 500 OutElastic
 Item {

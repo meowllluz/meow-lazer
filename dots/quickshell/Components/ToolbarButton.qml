@@ -4,7 +4,7 @@ import "../Theme/OsColors.js" as Os
 import "../Theme/Tokens.js" as T
 import "../Theme/OsEasing.js" as E
 
-// osu!lazer ToolbarButton — osu.Game/Overlays/Toolbar/ToolbarButton.cs (+ ToolbarOverlayToggleButton)
+// osu!lazer ToolbarButton - osu.Game/Overlays/Toolbar/ToolbarButton.cs (+ ToolbarOverlayToggleButton)
 //   ButtonContent = 40 wide x toolbar height, Padding 3 (ruleset buttons: bottom 5)
 //   BackgroundContent: CornerRadius 6, CornerExponent 3
 //     HoverBackground = Gray(80).Opacity(180) additive, FadeIn 300 OutQuint / FadeOut 200 Out

@@ -18,7 +18,7 @@ var radiusToolbar = 6
 var radiusCard = 10
 var radiusField = 5
 
-// osu! Fonts: Torus / Torus-Alternate (not redistributable — default is Google Sans, changeable in settings)
+// osu! Fonts: Torus / Torus-Alternate (not redistributable - default is Google Sans, changeable in settings)
 var defaultFont = "Google Sans"
 var iconFamily = "Symbols Nerd Font"
 var primaryAltFont = "Google Sans Display"

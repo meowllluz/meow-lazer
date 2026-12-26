@@ -9,7 +9,7 @@ import "../Components"
 
 // Bottom-docked launcher drawer, compact line-art (DESIGN.md): ink plate radius 28, hairline
 // border, attached to the bottom edge. Two modes switched with Tab:
-//   apps      — search field is the bottom strip (> prompt), app list above it, one hairline
+//   apps      - search field is the bottom strip (> prompt), app list above it, one hairline
 //               plate per row, the selected row gets the accent border.
 //   wallpapers- preview of the wallpapers found on disk, left/right arrows cycle, Enter applies
 //               (all monitors or just this one, per the "wallpaper on all monitors" setting).
@@ -270,7 +270,7 @@ PanelWindow {
                 }
             }
 
-            // bottom strip: search (apps) — accent prompt, hairline underline instead of a box
+            // bottom strip: search (apps) - accent prompt, hairline underline instead of a box
             Item {
                 id: searchBox
                 visible: win.mode === "apps"

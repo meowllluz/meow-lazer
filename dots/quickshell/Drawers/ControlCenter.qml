@@ -8,7 +8,7 @@ import "../Theme/Meow.js" as M
 import "../Theme/OsEasing.js" as E
 import "../Components"
 
-// Control center — the footer of the notifications drawer (Meow Linux design: flat plates,
+// Control center - the footer of the notifications drawer (Meow Linux design: flat plates,
 // hairline borders, mono labels, pink accent + soft glow on hover like .req-card:hover).
 //   4 tiles in a 2x2 grid:
 //     power      -> expands into lock / power off / sleep / reboot
@@ -20,7 +20,7 @@ Item {
     id: cc
     property var st: null
     readonly property string panel: st ? st.ccPanel : ""
-    // max total height the drawer can give us (set by NotificationsDrawer) — long lists scroll
+    // max total height the drawer can give us (set by NotificationsDrawer) - long lists scroll
     property real maxHeight: 0
     readonly property real fixedHeight: 16 + 8 + 162 + 8      // label + spacings + tile grid
     readonly property real netMaxHeight: Math.max(120, maxHeight - fixedHeight)

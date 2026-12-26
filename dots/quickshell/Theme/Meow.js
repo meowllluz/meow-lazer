@@ -1,5 +1,5 @@
 .pragma library
-// Meow Linux design tokens — taken from DESIGN.md in the distro repo (the site's rizo palette:
+// Meow Linux design tokens - taken from DESIGN.md in the distro repo (the site's rizo palette:
 // two inks on paper; dark theme = the paper became ink and the pink glows on it).
 // No gradients, no glass, only flat planes, hairline borders, big type and one pink accent.
 
