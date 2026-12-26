@@ -2,17 +2,16 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../Theme/Tokens.js" as T
+import "../Theme/Meow.js" as M
 import "../Theme/OsEasing.js" as E
 import "../Components"
 import "../Notifications"
 
-// osu.Game/Overlays/NotificationOverlay.cs + NotificationSection.cs
-//   WIDTH 320, full height, slides in from the RIGHT edge:
-//     PopIn:  MoveToX(0, 600, OutQuint)  + content FadeTo(1, 300, OutQuint)
-//     PopOut: MoveToX(320, 600, OutQuint) + content FadeTo(0, 300, OutQuint) -> markAllRead()
-//   Background4 (#302e38); section padding top 10 bottom 5 left/right 20; header row:
-//     title BOLD 16 uppercase + count Yellow bold, ClearAllButton "CLEAR ALL" on the right, margin bottom 5
-//   blocking overlay -> dim: OsuGame.cs updateBlockingOverlayFade Gray(0.5f) 500 OutQuint
+// Right-hand overlay panel (320 wide, full height, slides in from the right edge):
+//   header "Notifications" is always visible (+ count, + "clear all" when there is something to clear)
+//   notifications list in the middle (new entries appended at the bottom)
+//   control center in the footer: power / power mode / network / quick tiles
+// Meow Linux design tokens: ink background, hairline borders, mono labels, pink accent.
 PanelWindow {
     id: win
     property var st
@@ -29,25 +28,26 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
-    OsuAnim { id: slide; curve: E.outQuint; from: 0; to: 0 }
-    OsuAnim { id: fade; curve: E.outQuint; from: 0; to: 0 }
-    OsuAnim { id: dim; curve: E.outQuint; from: 0; to: 0 }
+    OsuAnim { id: slide; curve: M.easeEmph; from: 0; to: 0 }
+    OsuAnim { id: fade; curve: M.easeStd; from: 0; to: 0 }
+    OsuAnim { id: dim; curve: M.easeStd; from: 0; to: 0 }
 
     onOpenChanged: {
         if (open) {
             hideTimer.stop()
             shown = true
-            slide.run(1, 600, E.outQuint)
-            fade.run(1, 300, E.outQuint)
-            dim.run(0.5, 500, E.outQuint)
+            slide.run(1, 420, M.easeEmph)
+            fade.run(1, 240, M.easeStd)
+            dim.run(0.5, 320, M.easeStd)
         } else if (shown) {
-            slide.run(0, 600, E.outQuint)
-            fade.run(0, 300, E.outQuint)
-            dim.run(0, 500, E.outQuint)
+            slide.run(0, 420, M.easeEmph)
+            fade.run(0, 240, M.easeStd)
+            dim.run(0, 320, M.easeStd)
             hideTimer.restart()
         }
     }
-    Timer { id: hideTimer; interval: 640; onTriggered: win.shown = false }
+    Timer { id: hideTimer; interval: 440; onTriggered: win.shown = false }
+    onShownChanged: if (win.st) win.st.ccPanel = ""
 
     Item {
         id: root
@@ -70,65 +70,99 @@ PanelWindow {
             x: root.width - 320 * slide.value
             width: 320
             height: root.height
-            color: "#302e38"                       // Background4 (Purple)
-
+            color: M.bg
             opacity: fade.value
-            transform: Translate { y: (1 - slide.value) * 0 }  // vertical position is pinned; motion is horizontal
 
+            Rectangle {
+                anchors.left: parent.left
+                width: 1
+                height: parent.height
+                color: M.border
+            }
+
+            // ---- header (always visible) ----
+            Item {
+                id: head
+                x: 20
+                y: 16
+                width: 280
+                height: 34
+
+                Text {
+                    id: secTitle
+                    text: "Notifications"
+                    color: M.text
+                    font.family: M.fontSans
+                    font.pixelSize: 20
+                    font.bold: true
+                    font.letterSpacing: -0.6
+                }
+                Text {
+                    x: secTitle.implicitWidth + 8
+                    anchors.baseline: secTitle.baseline
+                    text: win.st ? ("" + win.st.notes.length) : "0"
+                    color: M.accent
+                    font.family: M.fontMono
+                    font.pixelSize: 13
+                    visible: win.st ? win.st.notes.length > 0 : false
+                }
+                Text {
+                    id: clearAll
+                    anchors.right: parent.right
+                    anchors.baseline: secTitle.baseline
+                    visible: win.st ? win.st.notes.length > 0 : false
+                    text: "clear all"
+                    color: clearMouse.containsMouse ? M.accent : M.muted
+                    font.family: M.fontMono
+                    font.pixelSize: 11
+                    MouseArea {
+                        id: clearMouse
+                        anchors.fill: parent
+                        anchors.margins: -6
+                        hoverEnabled: true
+                        onClicked: if (win.st) win.st.clearAllNotes()
+                    }
+                }
+            }
+            Rectangle {
+                id: headLine
+                x: 20
+                y: head.y + head.height
+                width: 280
+                height: 1
+                color: M.border
+            }
+
+            // ---- notes list ----
             Flickable {
-                anchors.fill: parent
-                contentHeight: col.implicitHeight + 15
+                id: notesFlick
+                anchors {
+                    left: parent.left
+                    right: parent.right
+                    top: headLine.bottom
+                    bottom: cc.top
+                    leftMargin: 20
+                    rightMargin: 20
+                    topMargin: 10
+                    bottomMargin: 10
+                }
+                contentHeight: col.implicitHeight
                 clip: true
                 interactive: contentHeight > height
                 boundsBehavior: Flickable.StopAtBounds
 
                 Column {
                     id: col
-                    x: 20
-                    y: 10
                     width: 280
-                    spacing: 0
+                    spacing: 8
 
-                    // section header (NotificationSection)
-                    Item {
-                        width: parent.width
-                        height: 22 + 5
-                        visible: win.st ? win.st.notes.length > 0 : false
-
-                        Text {
-                            id: secTitle
-                            x: 0; y: 0
-                            text: "NOTIFICATIONS"    // AccountsStrings.NotificationsTitle, uppercase
-                            color: "#ffffff"
-                            font.family: win.st ? win.st.font : T.defaultFont
-                            font.pixelSize: 16
-                            font.bold: true
-                        }
-                        Text {
-                            x: secTitle.implicitWidth + 5
-                            anchors.baseline: secTitle.baseline
-                            text: win.st ? ("" + win.st.notes.length) : "0"
-                            color: "#ffcc22"         // OsuColour.Yellow
-                            font.family: win.st ? win.st.font : T.defaultFont
-                            font.pixelSize: 16
-                            font.bold: true
-                        }
-                        Text {
-                            id: clearAll
-                            anchors.right: parent.right
-                            anchors.baseline: secTitle.baseline
-                            text: "CLEAR ALL"        // NotificationsStrings.ClearAll, uppercase
-                            color: clearMouse.containsMouse ? "#ffcc22" : "#ffffff"
-                            font.family: win.st ? win.st.font : T.defaultFont
-                            font.pixelSize: 16
-                            MouseArea {
-                                id: clearMouse
-                                anchors.fill: parent
-                                anchors.margins: -4
-                                hoverEnabled: true
-                                onClicked: if (win.st) win.st.clearAllNotes()
-                            }
-                        }
+                    Text {
+                        visible: !win.st || win.st.notes.length === 0
+                        topPadding: 8
+                        text: "nothing waiting"
+                        color: M.muted
+                        font.family: M.fontMono
+                        font.pixelSize: 11
                     }
 
                     Repeater {
@@ -136,10 +170,10 @@ PanelWindow {
                         delegate: Item {
                             required property var modelData
                             width: 280
-                            height: card.height + 6
+                            height: card.height
                             NotificationCard {
                                 id: card
-                                y: 3
+                                y: 0
                                 width: 280
                                 st: win.st
                                 entry: modelData
@@ -147,6 +181,26 @@ PanelWindow {
                         }
                     }
                 }
+            }
+
+            // ---- control center (footer) ----
+            ControlCenter {
+                id: cc
+                x: 20
+                width: 280
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 16
+                maxHeight: panel.height - 92
+                st: win.st
+            }
+            Rectangle {
+                id: ccLine
+                x: 20
+                width: 280
+                height: 1
+                color: M.border
+                anchors.bottom: cc.top
+                anchors.bottomMargin: 12
             }
         }
     }

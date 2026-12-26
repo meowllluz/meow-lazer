@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
-import "../Theme/OsColors.js" as Os
+import "../Theme/Meow.js" as M
 import "../Theme/Tokens.js" as T
 import "../Theme/OsEasing.js" as E
 import "../Components"
@@ -76,7 +76,9 @@ PanelWindow {
             Rectangle {
                 width: 170
                 height: parent.height
-                color: Os.ovBg5
+                color: M.bg
+                border.width: 1
+                border.color: M.border
                 x: -170 * (1 - slide.value)
 
                 Column {
@@ -108,19 +110,19 @@ PanelWindow {
                                 width: 3
                                 height: 20
                                 radius: 1.5
-                                color: Os.ovHighlight1
+                                color: M.accent
                             }
                             Text {
                                 anchors { left: parent.left; leftMargin: 20; verticalCenter: parent.verticalCenter }
                                 text: sideRow.modelData.glyph
-                                color: Os.ovLight3
+                                color: M.muted
                                 font.family: T.iconFamily
                                 font.pixelSize: 20
                             }
                             Text {
                                 anchors { left: parent.left; leftMargin: 52; verticalCenter: parent.verticalCenter }
                                 text: sideRow.modelData.name
-                                color: sideRow.index === 0 ? "#ffffff" : Os.ovLight1
+                                color: sideRow.index === 0 ? "#ffffff" : M.text
                                 font.family: win.st ? win.st.font : T.defaultFont
                                 font.pixelSize: 16
                             }
@@ -133,14 +135,16 @@ PanelWindow {
             Rectangle {
                 width: 400
                 height: parent.height
-                color: Os.ovBg4
+                color: M.bg
+                border.width: 1
+                border.color: M.border
                 x: -400 + 570 * slide.value
 
                 Text {
                     x: 20
                     y: 20
                     text: "settings"
-                    color: "#ffffff"
+                    color: M.text
                     font.family: win.st ? win.st.font : T.defaultFont
                     font.pixelSize: 32
                     font.bold: true
@@ -149,7 +153,7 @@ PanelWindow {
                     x: 22
                     y: 64
                     text: "change the way osu! behaves"
-                    color: Os.ovForeground1
+                    color: M.muted
                     font.family: win.st ? win.st.font : T.defaultFont
                     font.pixelSize: 15
                 }
@@ -157,7 +161,7 @@ PanelWindow {
                     x: 22
                     y: 116
                     text: "Nothing here yet."
-                    color: Os.ovLight3
+                    color: M.muted
                     font.family: win.st ? win.st.font : T.defaultFont
                     font.pixelSize: 16
                 }

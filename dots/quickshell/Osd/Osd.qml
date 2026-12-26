@@ -2,19 +2,17 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Services.Pipewire
-import "../Theme/OsColors.js" as Os
+import "../Theme/Meow.js" as M
 import "../Theme/Tokens.js" as T
 import "../Theme/OsEasing.js" as E
 import "../Components"
 
-// osu.Game/Overlays/VolumeOverlay.cs
-//   VisibilityContainer, full height, AutoSize X, left anchored
-//   Background: Box 300 wide, GradientHorizontal(Black.Opacity(0.75) -> Black.Opacity(0))
-//   Flow: CentreLeft, Margin.Left 10, spacing (0, 10):
-//     MasterVolumeMeter("MASTER VOLUME", 140, PinkDarker)
-//     + one 100 px BlueDarker meter per application that is playing sound (pipewire streams)
-//   FadeIn(100) / FadeOut(100); stays while hovered, hides 1000 ms after the last volume change
-//   Show() focuses the master meter; scrolling over a meter selects and adjusts it
+// Volume OSD — left edge of the screen, full height, auto width, Meow Linux design:
+//   backdrop: 300 px wide gradient of the ink colour, transparent to the right
+//   meters: master (140) in pink accent + one 100 px meter per pipewire audio stream (warm paper)
+//   labels: mono lowercase, master is just "master"
+//   fades in/out, stays while hovered, hides 1 s after the last volume change; any volume change
+//   (volume keys / wpctl / an app) shows it again
 PanelWindow {
     id: osd
     property var st
@@ -25,7 +23,7 @@ PanelWindow {
     visible: shown
     anchors { left: true; top: true; bottom: true }
     // AutoSize X: the window fits the widest meter label (never narrower than the 300 px background box)
-    readonly property real contentWidth: 10 + col.implicitWidth + 4
+    readonly property real contentWidth: 14 + col.implicitWidth + 16
     implicitWidth: Math.round(Math.max(300, contentWidth) * T.uiScale)
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
@@ -33,20 +31,27 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
-    // pipewire playback streams (the apps that are producing sound)
+    // pipewire playback streams (apps that are producing sound). Node properties (isStream,
+    // audio, description) only exist once the node is bound, so every node is tracked here —
+    // otherwise only the nodes tracked by somebody else would show up.
     readonly property var streamNodes: {
         var out = []
         var vals = Pipewire.nodes.values
         for (var i = 0; i < vals.length; i++) {
             var n = vals[i]
-            if (n.isStream && !n.isSink && n.audio) out.push(n)
+            // note: PwNode.isSink is true for playback streams too, so the media class is the
+            // reliable filter (Stream/Output/Audio = an app playing sound)
+            var mc = ""
+            try { mc = n.properties ? n.properties["media.class"] : "" } catch (e) {}
+            if (n.ready && n.audio && mc === "Stream/Output/Audio") out.push(n)
         }
+        out.sort(function (a, b) { return a.id - b.id })
         return out
     }
 
     PwObjectTracker {
         objects: {
-            var a = osd.streamNodes.slice()
+            var a = Pipewire.nodes.values.slice()
             if (Pipewire.defaultAudioSink) a.push(Pipewire.defaultAudioSink)
             return a
         }
@@ -95,18 +100,18 @@ PanelWindow {
         }
 
         Rectangle {
-            width: 300
+            width: 320
             height: root.height
             gradient: Gradient {
                 orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: "#bf000000" }   // Black.Opacity(0.75)
-                GradientStop { position: 1.0; color: "#00000000" }
+                GradientStop { position: 0.0; color: "#e614110f" }   // ink, nearly opaque
+                GradientStop { position: 1.0; color: "#0014110f" }
             }
         }
 
         Column {
             id: col
-            x: 10
+            x: 14
             anchors.verticalCenter: parent.verticalCenter
             spacing: 10
 
@@ -114,9 +119,9 @@ PanelWindow {
                 st: osd.st
                 nodeKey: "master"
                 node: Pipewire.defaultAudioSink
-                label: "MASTER VOLUME"
+                label: "master"
                 circleSize: 140
-                meterColour: Os.pinkDarker
+                meterColour: M.accentFill
                 isMaster: true
                 selected: osd.st ? osd.st.osdSelected === "master" : false
             }
@@ -128,9 +133,9 @@ PanelWindow {
                     st: osd.st
                     nodeKey: "node:" + modelData.id
                     node: modelData
-                    label: (modelData.description || modelData.name || modelData.nickname || "app").toUpperCase()
+                    label: (modelData.description || modelData.name || modelData.nickname || "app").toLowerCase()
                     circleSize: 100
-                    meterColour: Os.blueDarker
+                    meterColour: M.text
                     selected: osd.st ? osd.st.osdSelected === ("node:" + modelData.id) : false
                 }
             }

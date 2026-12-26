@@ -1,25 +1,21 @@
 import QtQuick
+import QtQuick.Effects
 import "../Theme/Tokens.js" as T
+import "../Theme/Meow.js" as M
 import "../Theme/OsEasing.js" as E
 import "../Components"
 
-// osu.Game/Overlays/Notifications/Notification.cs + SimpleNotification.cs + NotificationLight
-//   NotificationLight: 6x15 rounded bar, LEFT of MainContent (Margin.Right 5), colours.Green
-//     with Glow (Opacity 0.18, Radius 14); visible only while unread (FadeTo 0/1, 100 ms)
-//   MainContent: CornerRadius 6, Background3 (#3d3946) -> hover Background2 (#494554) 200 OutQuint
-//   grid min height 60:
-//     IconContent 40 wide: iconBackground fills it with Background5 (#24222a); white icon 16 (info circle)
-//     content: Padding 10, text 14 Medium; text has Padding.Right 10
-//     CloseButton 28 wide: background box Gray(0).Opacity(0.15) = black 15%, FadeIn/FadeOut 200 OutQuint;
-//       icon 12 check, Colour Foreground1 (#948fa3) -> hover Content1 (white) 200 OutQuint
-//   Load: FadeInFromZero(200), MainContent.MoveToX(width -> 0, 500, OutQuint),
-//         FlashColour(White.Opacity(0.8), 2000, OutQuart) (additive white flash)
-//   Close: FadeOut(100)  (fling left dismisses through FadeOut 600 In)
+// Notification card in the Meow Linux look (DESIGN.md): flat ink plate, hairline border, pink accent
+//   plate: surface + 1px border, radius 12; hover: border accent + soft pink glow (like .req-card:hover)
+//   unread marker: 4x16 accent pill on the left (fades out once read)
+//   icon tile: 40x40 surface-2, radius 12, mono icon
+//   text: Google Sans 15, summary + body
+//   close (check) button: 28 wide, hover -> accent icon
+//   Load: fade 200 + slide from the right 500 OutQuint + white flash
 Item {
     id: root
     property var st: null
     property var entry: null
-    property bool animateIn: entry ? entry.fresh === true : false
     // DragContainer.OnDragStart: dragging is only for notifications in the toast tray
     property bool draggable: false
     property real dragOffset: 0
@@ -30,15 +26,12 @@ Item {
     readonly property bool read: entry ? entry.read : false
 
     width: parent ? parent.width : 280
-    height: Math.max(60, body.implicitHeight + 20)
-    // MainContent.AutoSizeDuration 400, OutQuint
-    Behavior on height { NumberAnimation { duration: 400; easing.type: Easing.OutQuint } }
-    // DragContainer: rubber band offset + Rotation = Math.Min(0, X * 0.1f)
+    height: Math.max(56, body.implicitHeight + 20)
+    Behavior on height { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+
     transform: Translate { x: root.dragX }
     rotation: Math.min(0, root.dragX * 0.1)
     OsuAnim { id: back; curve: E.outElastic; from: 0; to: 0 }
-
-    signal closed()
 
     OsuAnim { id: fadeIn; curve: E.linear; from: 0; to: 1 }
     OsuAnim { id: slideIn; curve: E.outQuint; from: 0; to: 0 }
@@ -53,112 +46,92 @@ Item {
     Component.onCompleted: {
         fadeIn.jump(1)
         lightIn.jump(read ? 0 : 1)
-        if (animateIn) {
-            if (entry) entry.fresh = false
+        if (root.st && root.entry && root.st.isFresh(root.entry)) {
             fadeIn.jump(0)
-            slideIn.jump(root.width)
-            flash.jump(0.8)
+            slideIn.jump(24)
+            flash.jump(0.35)
             fadeIn.run(1, 200, E.linear)
-            slideIn.run(0, 500, E.outQuint)
-            flash.run(0, 2000, E.outQuart)
+            slideIn.run(0, 400, E.outQuint)
+            flash.run(0, 1200, E.outQuart)
+        }
+    }
+    onReadChanged: lightIn.run(read ? 0 : 1, 150, E.linear)
+
+    // soft glow behind the plate on hover (site .req-card:hover box-shadow)
+    Rectangle {
+        anchors.fill: plate
+        radius: plate.radius
+        color: M.accentFill
+        opacity: 0.32 * hoverBg.value
+        visible: opacity > 0.002
+        layer.enabled: true
+        layer.effect: MultiEffect {
+            blurEnabled: true
+            blur: 1.0
+            blurMax: 40
+            autoPaddingEnabled: true
         }
     }
 
-    // Light
+    // unread marker
     Rectangle {
-        id: light
         x: 0
-        y: (root.height - 15) / 2
-        width: 6
-        height: 15
-        radius: 3
-        color: "#88b300"
+        y: (root.height - 16) / 2
+        width: 4
+        height: 16
+        radius: 2
+        color: M.accent
         opacity: lightIn.value
     }
 
-    Item {
-        id: mainContent
-        x: 11 + slideIn.value
-        width: root.width - 11
+    Rectangle {
+        id: plate
+        x: 12
+        width: root.width - 12
         height: root.height
+        radius: Math.min(M.radiusS, height / 2)
+        color: hoverBg.value > 0.5 ? M.surface2 : M.surface
+        border.width: 1
+        border.color: Qt.rgba(1, 0.42, 0.58, 0.2 + 0.65 * hoverBg.value)   // border -> accent 65% mix
+        clip: true
 
+        // load flash
         Rectangle {
             anchors.fill: parent
-            radius: 6
-            color: "#3d3946"
-        }
-        Rectangle {
-            anchors.fill: parent
-            radius: 6
-            color: "#494554"
-            opacity: hoverBg.value
-        }
-        Rectangle {
-            anchors.fill: parent
-            radius: 6
-            color: "#ffffff"
-            opacity: flash.value        // FlashColour(White.Opacity(0.8), 2000, OutQuart)
+            color: M.text
+            opacity: flash.value
         }
 
-        // IconContent (40 wide)
-        Item {
-            x: 0; y: 0
-            width: 40
-            height: parent.height
-            Rectangle {
-                anchors.fill: parent
-                color: "#24222a"        // Background5
-            }
+        // icon tile
+        Rectangle {
+            x: 10
+            anchors.verticalCenter: parent.verticalCenter
+            width: 36
+            height: 36
+            radius: M.radiusXs + 2
+            color: M.surface2
             Text {
                 anchors.centerIn: parent
-                text: "\uf05a"          // FontAwesome.Solid.InfoCircle
-                color: "#ffffff"
+                text: "\uf05a"                        // info circle
+                color: hoverBg.value > 0.5 ? M.accent : M.muted
                 font.family: T.iconFamily
-                font.pixelSize: 16
+                font.pixelSize: 15
             }
         }
 
-        // text (Padding 10; OsuTextFlow size 14 Medium, Padding.Right 10)
         Text {
             id: body
-            x: 50
-            y: 10
-            width: parent.width - 40 - 28 - 20
+            x: 58
+            y: 11
+            width: parent.width - 58 - 34
             text: root.entry ? (root.entry.summary + (root.entry.body ? "\n" + root.entry.body : "")) : ""
-            color: "#ffffff"
+            color: M.text
             wrapMode: Text.Wrap
-            font.family: root.st ? root.st.font : T.defaultFont
-            font.pixelSize: 14
-            font.weight: Font.Medium
-            lineHeight: 1.15
-        }
-
-        // CloseButton (28 wide, full height)
-        Item {
-            id: closeBtn
-            x: parent.width - 28
-            y: 0
-            width: 28
-            height: parent.height
-
-            Rectangle {
-                anchors.fill: parent
-                color: "#26000000"      // Gray(0).Opacity(0.15)
-                opacity: closeBg.value
-            }
-            Text {
-                anchors.centerIn: parent
-                text: "\uf00c"          // FontAwesome.Solid.Check
-                color: closeIcon.value > 0.5 ? "#ffffff" : "#948fa3"   // Content1 -> Foreground1
-                font.family: T.iconFamily
-                font.pixelSize: 12
-            }
-            MouseArea {
-                id: closeMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                onClicked: root.triggerClose()
-            }
+            font.family: M.fontSans
+            font.pixelSize: 15
+            lineHeight: 1.2
+            elide: Text.ElideRight
+            maximumLineCount: 4
         }
 
         MouseArea {
@@ -169,7 +142,7 @@ Item {
 
             onPressed: function (mouse) {
                 root.suppressClick = false
-                if (!root.draggable) return
+                if (!root.draggable || !root.st) return
                 var p = root.mapToItem(root.parent, mouse.x, mouse.y)
                 downPX = p.x - root.dragX
             }
@@ -177,7 +150,6 @@ Item {
                 if (!root.draggable || !pressed) return
                 var p = root.mapToItem(root.parent, mouse.x, mouse.y)
                 var change = p.x - downPX
-                // Diminish the drag distance to simulate a "rubber band" feeling
                 var len = Math.abs(change)
                 if (len > 0) change = Math.sign(change) * Math.pow(len, 0.8)
                 if (Math.abs(change) > 1) root.suppressClick = true
@@ -185,15 +157,13 @@ Item {
                 root.dragOffset = change
             }
             onReleased: function (mouse) {
-                if (!root.draggable) return
+                if (!root.draggable || !root.st) return
                 if (root.dragX > 30) {
-                    // dragged far enough to the right -> forward into the overlay list
-                    if (root.st && root.entry) root.st.forwardToast(root.entry)
-                } else if (root.dragX < -100) {
-                    // fling left -> dismiss
+                    // dragged right -> forward into the list
+                    root.st.forwardToast(root.entry)
+                } else if (root.dragX < -40) {
                     root.triggerClose()
                 } else if (root.dragX !== 0) {
-                    // ResetPosition: MoveTo(0, 800, OutElastic)
                     root.springing = true
                     back.jump(root.dragX)
                     back.run(0, 800, E.outElastic)
@@ -204,20 +174,49 @@ Item {
                 root.triggerClose()
             }
         }
+
+        // close button sits above the card click area
+        Item {
+            id: closeBtn
+            x: parent.width - 32
+            y: 0
+            width: 32
+            height: parent.height
+
+            Rectangle {
+                anchors.centerIn: parent
+                width: 24
+                height: 24
+                radius: 12
+                color: M.surface2
+                opacity: closeBg.value
+            }
+            Text {
+                anchors.centerIn: parent
+                text: "\uf00c"
+                color: closeIcon.value > 0.5 ? M.accent : M.muted
+                font.family: T.iconFamily
+                font.pixelSize: 12
+            }
+            MouseArea {
+                id: closeMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                onClicked: root.triggerClose()
+            }
+        }
     }
 
     HoverHandler {
         id: hover
-        onHoveredChanged: {
-            hoverBg.run(hover.hovered ? 1 : 0, 200, E.outQuint)
-        }
+        onHoveredChanged: hoverBg.run(hover.hovered ? 1 : 0, hover.hovered ? 180 : 300, E.outQuint)
     }
 
     Connections {
         target: closeMouse
         function onContainsMouseChanged() {
-            closeBg.run(closeMouse.containsMouse ? 1 : 0, 200, E.outQuint)
-            closeIcon.run(closeMouse.containsMouse ? 1 : 0, 200, E.outQuint)
+            closeBg.run(closeMouse.containsMouse ? 1 : 0, 180, E.outQuint)
+            closeIcon.run(closeMouse.containsMouse ? 1 : 0, 180, E.outQuint)
         }
     }
 

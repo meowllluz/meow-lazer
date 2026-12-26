@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
-import "../Theme/OsColors.js" as Os
+import "../Theme/Meow.js" as M
 import "../Theme/Tokens.js" as T
 import "../Theme/OsEasing.js" as E
 import "../Components"
@@ -42,8 +42,8 @@ PanelWindow {
         anchors.fill: parent
         opacity: fade.value
         gradient: Gradient {
-            GradientStop { position: 0.0; color: Os.a("#000000", 0.7) }
-            GradientStop { position: 1.0; color: Os.a("#000000", 0.0) }
+            GradientStop { position: 0.0; color: M.a(M.bg, 0.75) }
+            GradientStop { position: 1.0; color: M.a(M.bg, 0.0) }
         }
     }
 }

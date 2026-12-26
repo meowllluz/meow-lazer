@@ -1,5 +1,5 @@
 import QtQuick
-import "../Theme/OsColors.js" as Os
+import "../Theme/Meow.js" as M
 import "../Theme/OsEasing.js" as E
 import "../Components"
 
@@ -55,7 +55,7 @@ Item {
         radius: width / 2
         color: "transparent"
         border.width: 2
-        border.color: "#ffffff"
+        border.color: M.text
     }
 
     // hour hand: LargeHand(0.34)
@@ -70,9 +70,9 @@ Item {
             width: root.width * 0.34
             height: 2.4
             radius: 1.2
-            color: "#ffffff"
+            color: M.text
             border.width: 0.7
-            border.color: "#222222"
+            border.color: M.bg
         }
     }
     // minute hand: LargeHand(0.48)
@@ -87,9 +87,9 @@ Item {
             width: root.width * 0.48
             height: 2.4
             radius: 1.2
-            color: "#ffffff"
+            color: M.text
             border.width: 0.7
-            border.color: "#222222"
+            border.color: M.bg
         }
     }
     // second hand: SecondHand (OriginPosition = (Height*2, Height/2))
@@ -104,7 +104,7 @@ Item {
             width: root.width * 0.66
             height: 2.4 * 0.7
             radius: height / 2
-            color: Os.pinkLight
+            color: M.accent
         }
     }
     // CentreCircle
@@ -113,13 +113,13 @@ Item {
         width: 2.4
         height: 2.4
         radius: 1.2
-        color: "#ffffff"
+        color: M.text
     }
     Rectangle {
         anchors.centerIn: parent
         width: 2.4 * 0.7
         height: 2.4 * 0.7
         radius: width / 2
-        color: Os.pinkLight
+        color: M.accent
     }
 }

@@ -25,11 +25,25 @@ QtObject {
     property real volAccelModifier: 1
     property Timer volAccelReset: Timer { interval: 150; onTriggered: st.volAccelModifier = 1 }
 
-    // ---- notifications (NotificationOverlay.cs model) ------------------------
-    property var notes: []     // permanent list: { n, summary, body, appName, read, important }
+    // ---- notifications (list + toast tray) -- entries carry a stable id: Repeater gives the
+    // delegates copies of the JS objects, so everything here compares by id, never by reference ----
+    property var notes: []     // permanent list: { id, n, summary, body, appName, read, important }
     property var toasts: []    // toast tray: same entries
     property int unread: 0
+    property int seq: 0
+    property var seen: ({})
 
+    // first time a card is built for this entry -> play the load animation once
+    function isFresh(e) {
+        if (!e || e.id === undefined) return false
+        if (seen[e.id]) return false
+        seen[e.id] = true
+        return true
+    }
+    function findById(list, id) {
+        for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i]
+        return null
+    }
     function recount() {
         var c = toasts.length
         for (var i = 0; i < notes.length; i++) if (!notes[i].read) c++
@@ -37,45 +51,50 @@ QtObject {
     }
     function addNote(n) {
         n.tracked = true
-        var e = { n: n, summary: n.summary || "", body: n.body || "", appName: n.appName || "", read: false, important: n.urgency === 2 }
+        var e = { id: ++st.seq, n: n, summary: n.summary || "", body: n.body || "", appName: n.appName || "", read: false, important: n.urgency === 2 }
         if (notificationsOpen) notes = notes.concat([e])
-        else toasts = toasts.concat([e])       // NotificationOverlay.Post / ToastTray.Post: inserted at the end
+        else toasts = toasts.concat([e])
         recount()
     }
-    function flushToasts() {          // NotificationOverlay.PopIn -> toastTray.FlushAllToasts(true)
+    function flushToasts() {          // opening the panel moves every toast into the permanent list
         if (toasts.length === 0) return
         notes = notes.concat(toasts)
         toasts = []
         recount()
     }
-    function forwardToast(e) {        // toast timed out or hovered-away -> permanent store
-        var nt = []
-        for (var i = 0; i < toasts.length; i++) if (toasts[i] !== e) nt.push(toasts[i])
-        toasts = nt
-        notes = notes.concat([e])
+    function forwardToast(e) {        // toast timed out / dragged right -> permanent store
+        var orig = findById(toasts, e.id)
+        if (!orig) return
+        toasts = toasts.filter(function (x) { return x.id !== e.id })
+        notes = notes.concat([orig])
         recount()
     }
-    function markAllRead() {          // NotificationOverlay.PopOut -> markAllRead()
+    function markAllRead() {
         for (var i = 0; i < notes.length; i++) notes[i].read = true
-        toasts = []
         notes = notes.slice()
+        toasts = []
         recount()
     }
     function dropNote(e) {
-        notes = notes.filter(function (x) { return x !== e })
-        toasts = toasts.filter(function (x) { return x !== e })
+        notes = notes.filter(function (x) { return x.id !== e.id })
+        toasts = toasts.filter(function (x) { return x.id !== e.id })
         recount()
     }
     function dismissNote(e) {
+        var orig = findById(notes, e.id) || findById(toasts, e.id)
         dropNote(e)
-        if (e.n) { try { e.n.dismiss() } catch (err) {} }
+        if (orig && orig.n) { try { orig.n.dismiss() } catch (err) {} }
     }
-    function clearAllNotes() {        // section ClearAllButton
+    function clearAllNotes() {
         var copy = notes
         notes = []
         for (var i = 0; i < copy.length; i++) if (copy[i].n) { try { copy[i].n.dismiss() } catch (err) {} }
         recount()
     }
+
+    // ---- control center (the drawer footer) ---------------------------------
+    property string ccPanel: ""       // "" | "power" | "net"
+    function toggleCcPanel(name) { ccPanel = ccPanel === name ? "" : name }
 
     // ---- volume adjustment (VolumeMeter.adjust / ToolbarMusicButton.OnScroll) --
     //   delta *= accelerationModifier (x1.8 per scroll, max 5, resets after 150 ms)
@@ -154,6 +173,8 @@ QtObject {
     readonly property string color: settingsAdapter.color
     readonly property string mode: settingsAdapter.mode
     readonly property string scheme: settingsAdapter.scheme
+    // control center quick tile: any Nerd Font glyph, changeable in settings
+    readonly property string quickGlyph: settingsAdapter.quickGlyph
 
     property bool themesDirty: false
     property bool themeRunning: false
@@ -256,6 +277,7 @@ QtObject {
             property string color: "#ff66aa"
             property string mode: "dark"
             property string scheme: "scheme-tonal-spot"
+            property string quickGlyph: "\uf0e7"      // bolt (FontAwesome)
             property bool kitty: true
             property bool gtk3: true
             property bool gtk4: true

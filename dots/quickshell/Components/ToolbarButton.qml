@@ -1,4 +1,5 @@
 import QtQuick
+import "../Theme/Meow.js" as M
 import "../Theme/OsColors.js" as Os
 import "../Theme/Tokens.js" as T
 import "../Theme/OsEasing.js" as E
@@ -18,8 +19,8 @@ Item {
     property string glyph: ""
     property bool active: false           // ruleset tab active (icon turns #00FFAA)
     property bool toggled: false          // overlay open -> Carmine stateBackground
-    property color idleColor: Os.idleIcon
-    property color activeColor: Os.activeRuleset
+    property color idleColor: M.muted
+    property color activeColor: M.accent
     // RulesetButton sets ButtonContent.Padding.Bottom = 5 (other buttons: 3)
     property int padBottom: 3
     property string tooltipMain: ""
@@ -43,32 +44,32 @@ Item {
         onTriggered: flash.run(0, 800, E.outQuint)
     }
 
-    // BackgroundContent (margin 3, radius 6, squircle exp 3 in lazer)
+    // plate (margin 3, radius 12): hover -> surface-2, flash -> accent wash, toggled -> accent wash
     Rectangle {
         x: 3
         y: 3
         width: root.width - 6
         height: root.height - 6 - (root.padBottom - 3)
-        radius: 6
-        color: "#ffffff"
-        opacity: Math.min(1, hover.value * Os.hoverWhite + flash.value * Os.flashWhite)
+        radius: M.radiusS
+        color: M.surface2
+        opacity: Math.min(1, hover.value * 1.0 + flash.value * 0.25)
     }
-    // stateBackground (Carmine additive, drawn on top of hover/flash)
     Rectangle {
         x: 3
         y: 3
         width: root.width - 6
         height: root.height - 6 - (root.padBottom - 3)
-        radius: 6
-        color: Os.carmineAdd
-        opacity: state.value
+        radius: M.radiusS
+        color: M.accentFill
+        opacity: Math.min(0.22, state.value * 0.22 + flash.value * 0.18)
     }
 
     Text {
         visible: root.glyph !== ""
         anchors.centerIn: parent
         text: root.glyph
-        color: root.active ? root.activeColor : root.idleColor
+        color: root.active ? root.activeColor
+             : (root.toggled && state.value > 0.5 ? M.accent : (hover.value > 0.5 ? M.text : root.idleColor))
         font.family: T.iconFamily
         font.pixelSize: T.iconSize
     }
@@ -84,22 +85,10 @@ Item {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onEntered: {
-            hover.run(1, root.hoverInMs, E.outQuint)
-            if (root.st && root.tooltipMain !== "") {
-                var p = root.mapToItem(null, 0, 0)
-                root.st.showTooltip(root.tooltipMain, root.tooltipSub,
-                    root.tooltipRight ? p.x + root.width * T.uiScale - 5 * T.uiScale : p.x + 5 * T.uiScale,
-                    root.tooltipRight)
-            }
-        }
-        onExited: {
-            hover.run(0, root.hoverOutMs, E.outQuad)
-            if (root.st) root.st.hideTooltip()
-        }
+        onEntered: hover.run(1, root.hoverInMs, M.easeStd)
+        onExited: hover.run(0, root.hoverOutMs, M.easeStd)
         onClicked: {
-            if (root.st) root.st.hideTooltip()
-            flash.jump(1)          // FadeIn(50)
+            flash.jump(1)          // quick accent flash on click
             flashOut.restart()
             root.clicked()
         }

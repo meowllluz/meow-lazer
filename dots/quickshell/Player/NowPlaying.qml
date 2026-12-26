@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Services.Mpris
+import "../Theme/Meow.js" as M
 import "../Theme/OsColors.js" as Os
 import "../Theme/Tokens.js" as T
 import "../Theme/OsEasing.js" as E
@@ -134,7 +135,7 @@ PanelWindow {
                 anchors.fill: parent
                 radius: 5
                 clip: true
-                color: "#1e1e1e"
+                color: M.surface
                 border.width: 0
 
                 // cover art (Background: sprite Fill, Colour Gray(150))
@@ -192,9 +193,9 @@ PanelWindow {
                         x: 27.5 - 15
                         y: (45 - 30) / 2
                         glyph: "\uf074"                     // fa-shuffle
-                        hoverColour: Os.a(Os.yellowDark, 0.6)
-                        flashColour: Os.a(Os.yellow, 0.6)
-                        iconColour: win.shuffleOn ? Os.yellow : "#ffffff"
+                        hoverColour: M.a(M.accent, 0.18)
+                        flashColour: M.a(M.accent, 0.35)
+                        iconColour: win.shuffleOn ? M.accent : "#ffffff"
                         onClicked: {
                             win.shuffleOn = !win.shuffleOn
                             if (win.player && win.player.shuffleSupported)
@@ -207,8 +208,8 @@ PanelWindow {
                         spacing: 5
                         IconButton {
                             glyph: "\uf048"                 // fa-step-backward
-                            hoverColour: Os.a(Os.yellowDark, 0.6)
-                            flashColour: Os.a(Os.yellow, 0.6)
+                            hoverColour: M.a(M.accent, 0.18)
+                            flashColour: M.a(M.accent, 0.35)
                             enabled: win.player !== null
                             onClicked: if (win.player) win.player.previous()
                         }
@@ -216,15 +217,15 @@ PanelWindow {
                             glyph: win.player && win.player.isPlaying ? "\u{f28c}" : "\uf01d"
                             buttonScale: 1.4
                             iconScale: 1.4
-                            hoverColour: Os.a(Os.yellowDark, 0.6)
-                            flashColour: Os.a(Os.yellow, 0.6)
+                            hoverColour: M.a(M.accent, 0.18)
+                            flashColour: M.a(M.accent, 0.35)
                             enabled: win.player !== null && win.player.canTogglePlaying
                             onClicked: if (win.player) win.player.togglePlaying()
                         }
                         IconButton {
                             glyph: "\uf051"                 // fa-step-forward
-                            hoverColour: Os.a(Os.yellowDark, 0.6)
-                            flashColour: Os.a(Os.yellow, 0.6)
+                            hoverColour: M.a(M.accent, 0.18)
+                            flashColour: M.a(M.accent, 0.35)
                             enabled: win.player !== null
                             onClicked: if (win.player) win.player.next()
                         }
@@ -233,8 +234,8 @@ PanelWindow {
                         x: 400 - 27.5 - 15
                         y: (45 - 30) / 2
                         glyph: "\u{f035c}"                  // md-menu (FontAwesome.Solid.Bars)
-                        hoverColour: Os.a(Os.yellowDark, 0.6)
-                        flashColour: Os.a(Os.yellow, 0.6)
+                        hoverColour: M.a(M.accent, 0.18)
+                        flashColour: M.a(M.accent, 0.35)
                     }
                 }
 
@@ -250,11 +251,11 @@ PanelWindow {
                     Rectangle {
                         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                         height: barHeightAnim.value
-                        color: Os.a(Os.yellowDarker, 0.5)      // BackgroundColour YellowDarker.Opacity(0.5)
+                        color: M.border      // BackgroundColour YellowDarker.Opacity(0.5)
                         Rectangle {
                             width: parent.width * progress.value
                             height: parent.height
-                            color: Os.yellow                    // FillColour colours.Yellow
+                            color: M.accent                    // FillColour colours.Yellow
                         }
                     }
                     MouseArea {

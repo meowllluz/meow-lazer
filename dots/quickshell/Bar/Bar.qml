@@ -3,12 +3,14 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import Quickshell.Services.Pipewire
-import "../Theme/OsColors.js" as Os
+import "../Theme/Meow.js" as M
 import "../Theme/Tokens.js" as T
 import "../Theme/OsEasing.js" as E
 import "../Components"
 
-// osu!lazer toolbar (osu.Game/Overlays/Toolbar/Toolbar.cs) as the top bar:
+// Top bar, re-skinned with the Meow Linux design tokens (DESIGN.md): ink strip with a hairline
+// bottom border, mono-ish muted icons that turn pink when active; layout still follows the
+// old osu! toolbar structure (settings/home, 4 workspace tabs, quick actions right, music, user, clock, bell).
 //   HEIGHT = 40 (scaled by T.uiScale so it matches the in-game 40 px toolbar at osu! UI scale);
 //   background OsuColour.Gray(0.1f) = #191919;
 //   left cluster: ToolbarSettingsButton + ToolbarHomeButton (ButtonContent.Width *= 1.4 -> 56 each);
@@ -25,7 +27,7 @@ PanelWindow {
     anchors { top: true; left: true; right: true }
     implicitHeight: T.barPx
     exclusiveZone: T.barPx
-    color: Os.toolbarBg
+    color: M.bg
     WlrLayershell.namespace: "dots-bar"
 
     // Pipewire node properties (volume / muted) are only observed while the node is tracked
@@ -62,6 +64,13 @@ PanelWindow {
         height: T.barHeight
         transform: Scale { origin.x: 0; origin.y: 0; xScale: T.uiScale; yScale: T.uiScale }
 
+        // hairline bottom border of the bar
+        Rectangle {
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+            height: 1
+            color: M.border
+        }
+
         // Toolbar hover: the barrier gradient (BarGradient.qml) shows while the pointer is anywhere
         // over the toolbar. HoverHandler is used instead of a MouseArea: child MouseAreas with
         // hoverEnabled would take over the hover and hide the gradient when touching a button.
@@ -73,10 +82,12 @@ PanelWindow {
         // Scroll over the music toolbar button adjusts the master volume (ToolbarMusicButton.OnScroll);
         // it has to work anywhere over the whole button, not just on the 3 px volume strip.
         WheelHandler {
+            id: barWheel
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
             onWheel: function (event) {
                 if (event.angleDelta.y === 0) return
-                var p = event.point.position
+                // handler point (not event.point: the wheel event object has no point in Qt 6)
+                var p = barWheel.point.position
                 var lp = musicButton.mapFromItem(screen, p.x, p.y)
                 if (lp.x < 0 || lp.y < 0 || lp.x > musicButton.width || lp.y > musicButton.height) return
                 if (bar.st) bar.st.adjustMasterVolume(event.angleDelta.y / 120)
@@ -122,9 +133,9 @@ PanelWindow {
             TrianglesBackground {
                 anchors.fill: parent
                 velocity: 1
-                colourLight: Os.trianglesLight
-                colourDark: Os.trianglesDark
-                baseColour: Os.selectorBg
+                colourLight: M.surface2
+                colourDark: M.bg
+                baseColour: M.surface
             }
 
             Row {
@@ -150,7 +161,7 @@ PanelWindow {
                         RulesetIcon {
                             anchors.centerIn: parent
                             kind: rulesetButton.modelData.kind
-                            color: rulesetButton.active ? Os.activeRuleset : Os.idleIcon
+                            color: rulesetButton.active ? M.accent : M.muted
                         }
                     }
                 }
@@ -173,7 +184,7 @@ PanelWindow {
                 width: 18
                 height: 3
                 radius: 1.5
-                color: "#ffffff"
+                color: M.accent
                 y: T.barHeight - 1 - 3
                 x: lineX.value
             }
@@ -190,16 +201,15 @@ PanelWindow {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
 
-            // stubs (ToolbarNewsButton … ToolbarDashboardButton)
+            // quick actions (replaces the old news/changelog/... stubs): terminal, files, browser,
+            // screenshot (region), lock screen
             Repeater {
                 model: [
-                    { glyph: "\u{f046c}", main: "news" },                 // md-rss_box
-                    { glyph: "\uf121", main: "changelog" },               // fa-code </>
-                    { glyph: "\u{f0322}", main: "wiki" },                 // md-laptop
-                    { glyph: "\u{f0d25}", main: "ranking charts" },       // md-podium
-                    { glyph: "\u{f0223}", main: "beatmap listing" },      // md-file_music
-                    { glyph: "\u{f036a}", main: "chat", sub: "join the real-time discussion" },
-                    { glyph: "\u{f059f}", main: "dashboard" },            // md-web
+                    { glyph: "\uf120", main: "terminal", cmd: ["kitty"] },
+                    { glyph: "\uf07b", main: "files", cmd: ["kitty", "-e", "yazi", "/"] },
+                    { glyph: "\uf0ac", main: "browser", cmd: ["firefox"] },
+                    { glyph: "\uf030", main: "screenshot", cmd: ["sh", "-c", "mkdir -p \"$HOME/Pictures\" && grim -g \"$(slurp)\" \"$HOME/Pictures/shot-$(date +%Y%m%d-%H%M%S).png\""] },
+                    { glyph: "\uf023", main: "lock", cmd: ["loginctl", "lock-session"] }
                 ]
                 delegate: ToolbarButton {
                     required property var modelData
@@ -208,7 +218,7 @@ PanelWindow {
                     tooltipRight: true
                     glyph: modelData.glyph
                     tooltipMain: modelData.main
-                    tooltipSub: modelData.sub || ""
+                    onClicked: Quickshell.execDetached(modelData.cmd)
                 }
             }
 
@@ -229,7 +239,7 @@ PanelWindow {
                     x: 10
                     anchors.verticalCenter: parent.verticalCenter
                     text: "\u{f075a}"
-                    color: Os.idleIcon
+                    color: M.text
                     font.family: T.iconFamily
                     font.pixelSize: T.iconSize
                 }
@@ -253,13 +263,13 @@ PanelWindow {
                     Rectangle {
                         anchors.fill: parent
                         radius: width / 2
-                        color: "#40ffffff"        // Color4.White.Opacity(0.25f)
+                        color: M.border
                     }
                     Rectangle {
                         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                         height: parent.height * fillAnim.value
                         radius: width / 2
-                        color: "#ffffff"
+                        color: M.accentFill
                     }
                     Component.onCompleted: fillAnim.jump(vol)
 
@@ -278,7 +288,7 @@ PanelWindow {
                     x: 20
                     anchors.verticalCenter: parent.verticalCenter
                     text: bar.st ? bar.st.userName : ""
-                    color: Os.idleIcon
+                    color: M.text
                     font.family: bar.st ? bar.st.font : T.defaultFont
                     font.pixelSize: 16
                 }
@@ -287,12 +297,14 @@ PanelWindow {
                     anchors.verticalCenter: parent.verticalCenter
                     width: 32
                     height: 32
-                    radius: 4
-                    color: "#ffffff"
+                    radius: M.radiusXs
+                    color: M.surface2
+                    border.width: 1
+                    border.color: M.border
                     Text {
                         anchors.centerIn: parent
                         text: "\u{f0013}"
-                        color: "#9a9a9a"
+                        color: M.muted
                         font.family: T.iconFamily
                         font.pixelSize: 20
                     }
@@ -337,7 +349,7 @@ PanelWindow {
                             id: realTime
                             anchors.centerIn: parent
                             text: Qt.formatDateTime(tick.date, "HH:mm:ss")
-                            color: "#ffffff"
+                            color: M.text
                             font.family: bar.st ? bar.st.font : T.defaultFont
                             font.pixelSize: 16
                             font.letterSpacing: -1.5
@@ -375,13 +387,13 @@ PanelWindow {
                     height: 16
                     width: badgeText.implicitWidth + 10
                     radius: height / 2
-                    color: Os.badgeRed
+                    color: M.accentFill
                     Text {
                         id: badgeText
                         anchors.centerIn: parent
                         y: -1
                         text: bar.st ? String(bar.st.unread) : "0"
-                        color: "#ffffff"
+                        color: M.onFill
                         font.family: bar.st ? bar.st.font : T.defaultFont
                         font.pixelSize: 14
                         font.bold: true

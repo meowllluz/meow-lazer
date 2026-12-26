@@ -3,14 +3,13 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Services.Notifications
 import "../Theme/Tokens.js" as T
+import "../Theme/Meow.js" as M
 import "../Theme/OsEasing.js" as E
 import "../Components"
 
-// osu.Game/Overlays/NotificationOverlayToastTray.cs
-//   the toast tray sits in the overlay column (320 wide, padding 20) at the top right,
-//   behind it a vertical gradient Background6 (#18171c) 0.7 -> 0.5
-//   a toast stays 2500 ms (12000 ms when important), hovering restarts the timer;
-//   when it expires it slides away (600 OutQuint) and lands in the permanent list
+// Toast tray: top-right under the bar, 320 wide column, padding 20.
+// A toast stays 2500 ms (12000 ms when important), hovering pauses it, dragging it right
+// forwards it to the permanent list (in the notifications drawer), dragging left dismisses it.
 PanelWindow {
     id: host
     property var st
@@ -19,7 +18,7 @@ PanelWindow {
     anchors { top: true; right: true }
     margins.top: T.barPx + Math.round(10 * T.uiScale)
     implicitWidth: Math.round(320 * T.uiScale)
-    implicitHeight: Math.round((tray.implicitHeight + 40) * T.uiScale)
+    implicitHeight: Math.round((tray.implicitHeight + 28) * T.uiScale)
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "dots-notifications-toast"
@@ -41,7 +40,7 @@ PanelWindow {
         property bool leaving: false
 
         width: 280
-        height: card.height + 6           // DragContainer padding vertical 3
+        height: card.height + 10
 
         OsuAnim { id: out; curve: E.outQuint; from: 0; to: 0 }
         transform: Translate { x: out.value * 320 }
@@ -50,7 +49,7 @@ PanelWindow {
         NotificationCard {
             id: card
             x: 0
-            y: 3
+            y: 4
             width: item.width
             st: item.st
             entry: item.entry
@@ -75,16 +74,6 @@ PanelWindow {
             interval: 600
             onTriggered: if (item.st && item.entry) item.st.forwardToast(item.entry)
         }
-        // card was already dismissed in the tray (check / click) -> drop the row at once
-        Connections {
-            target: item.st
-            function onToastsChanged() {
-                if (!item.leaving && item.entry && item.st.toasts.indexOf(item.entry) < 0
-                    && item.st.notes.indexOf(item.entry) < 0) {
-                    // already gone from the model; nothing to animate
-                }
-            }
-        }
         function runOut() {
             leaving = true
             out.run(1, 600, E.outQuint)
@@ -96,15 +85,6 @@ PanelWindow {
         width: host.width / T.uiScale
         height: host.height / T.uiScale
         transform: Scale { origin.x: 0; origin.y: 0; xScale: T.uiScale; yScale: T.uiScale }
-
-        Rectangle {
-            anchors.fill: parent
-            gradient: Gradient {
-                orientation: Gradient.Vertical
-                GradientStop { position: 0.0; color: "#b318171c" }   // Background6 @ 0.7
-                GradientStop { position: 1.0; color: "#8018171c" }   // Background6 @ 0.5
-            }
-        }
 
         Column {
             id: tray

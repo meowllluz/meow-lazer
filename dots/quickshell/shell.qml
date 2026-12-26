@@ -27,7 +27,6 @@ ShellRoot {
     NotificationsDrawer { st: shellState }
     NowPlaying { st: shellState }
     Launcher { st: shellState }
-    TooltipHost { st: shellState }
     Osd { st: shellState }
     NotificationHost { st: shellState }
 }
